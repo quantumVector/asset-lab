@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="382" viewBox="0 0 960 382" role="img" aria-labelledby="title desc">
+  <title id="title">Асимметрия  /  где держится вес</title>
+  <desc id="desc">Зеркальное дерево, дерево с разными плечами над корнями и неустойчивая масса с сильным выносом.</desc>
+<rect width="960" height="382" fill="#F8F4E9"/>
+<g fill="#243F42" font-family="Arial, Helvetica, sans-serif" font-size="20">
+<path fill="#286361" d="M0 0H79V64H0Z"/><text fill="#FFF6D8" x="39" y="41" text-anchor="middle" font-size="24" font-weight="bold">03</text>
+<text x="100" y="41" font-size="26" font-weight="bold">Асимметрия  /  где держится вес</text>
+<path d="M100 63H925" stroke="#ACC1B6"/>
+<g transform="translate(902 31)" fill="#AF653B"><path d="M-2 10Q-23 8-25-7Q-7-6-2 10M1 6Q1-13 21-15Q19 2 1 6"/></g>
+<g transform="translate(160 120)" fill="#4C6064">
+<path d="M-125 175H134" stroke="#A6B3A6" stroke-width="2"/>
+<path d="M-30 175L-13 157 -9 112 -70 81 -70 69 -10 90 -10 53 10 53 10 90 70 69 70 81 9 112 13 157 30 175Z"/><circle cx="-68" cy="54" r="47"/><circle cx="68" cy="54" r="47"/><circle cy="19" r="47"/>
+<path d="M0 -37V175" stroke="#D98656" stroke-dasharray="6 5" stroke-width="3"/>
+<path d="M-30 175h60" stroke="#B55734" stroke-width="6"/></g><g transform="translate(480 120)" fill="#286361">
+<path d="M-125 175H134" stroke="#A6B3A6" stroke-width="2"/>
+<path d="M-45 175Q-18 164-17 124L-29 110 -79 91 -70 80 -22 91 -44 58 -27 54 -4 84 29 40 45 51 18 88Q46 85 70 57L84 67Q61 99 11 110Q-4 145 36 175L5 172 -4 165 -12 175Z"/>
+<path d="M-70 99Q-96 106-115 88L-112 82 -128 80Q-131 63-116 55Q-116 40-97 42Q-88 32-73 44L-58 40Q-43 46-46 61L-26 71 -34 85 -52 85Z
+M-44 70Q-85 66-89 38L-74 41Q-88 15-62 5L-46 4Q-36-21-15-17L-1-28 1-20Q23-34 42-19L47-11 59-15Q81-12 81 13L97 13Q105 15 109 26L135 33 124 40 132 48Q122 67 97 68L100 76 74 68 61 74 54 58Q29 75 2 57L-22 64 -27 56Z"/>
+<path d="M-110 45Q-129 50-137 29Q-119 27-110 45M110 70Q129 72 130 87Q110 83 110 70"/>
+<path d="M-4 -37V175" stroke="#DAB169" stroke-dasharray="6 5" stroke-width="3"/>
+<path d="M-45 175h81" stroke="#B55734" stroke-width="6"/></g><g transform="translate(800 120)" fill="#4C6064">
+<path d="M-125 175H134" stroke="#A6B3A6" stroke-width="2"/>
+<path d="M-110 175L-83 153 -42 95 -58 53 -46 50 -28 80 31 36 39 59 -32 106 -63 157 -47 175Z"/><path d="M-49 76Q-76 55-41 30Q-31 6 3 9Q9-20 43-13L63-23 68-14Q107-22 115 13Q145 25 129 49L139 51Q115 80 95 71Q84 94 50 79L28 91 4 75Q-12 88-49 76"/>
+<path d="M48 -37V175" stroke="#D98656" stroke-dasharray="6 5" stroke-width="3"/>
+<path d="M-110 175h63" stroke="#B55734" stroke-width="6"/></g><g text-anchor="middle" transform="translate(160 329)"><text font-size="22" font-weight="bold" fill="#974B33">Слишком ровно</text><text y="29" font-size="19">Три равных шара</text></g>
+<g text-anchor="middle" transform="translate(480 329)"><text font-size="22" font-weight="bold" fill="#286361">Устойчиво</text><text y="29" font-size="19">Разный вылет ветвей</text></g>
+<g text-anchor="middle" transform="translate(800 329)"><text font-size="22" font-weight="bold" fill="#974B33">Завал</text><text y="29" font-size="19">Крона ушла за опору</text></g>
+</g>
+</svg>

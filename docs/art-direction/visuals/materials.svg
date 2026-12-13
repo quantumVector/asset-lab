@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="398" viewBox="0 0 960 398" role="img" aria-labelledby="title desc">
+  <title id="title">Один свет  /  четыре поверхности</title>
+  <desc id="desc">Рисунок с направленным волокном, тональные грани камня, отражение на клёпке, группы перекрывающихся листьев.</desc>
+  <defs>
+<linearGradient id="timber" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#E7AE6F"/><stop offset="0.5" stop-color="#BB7445"/><stop offset="1" stop-color="#A05C39"/></linearGradient>
+<linearGradient id="stone" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#CBD1BF"/><stop offset="0.5" stop-color="#8595A1"/><stop offset="1" stop-color="#53637A"/></linearGradient>
+<linearGradient id="steel" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#687C89"/><stop offset="0.2" stop-color="#98AAB2"/><stop offset="0.4" stop-color="#47505F"/><stop offset="0.6" stop-color="#687C89"/><stop offset="0.8" stop-color="#B8C8CA"/><stop offset="1" stop-color="#526174"/></linearGradient>
+<linearGradient id="stud" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#DFE5DC"/><stop offset="0.33" stop-color="#98AAB2"/><stop offset="0.67" stop-color="#485462"/><stop offset="1" stop-color="#233F4D"/></linearGradient>
+<linearGradient id="under" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#619452"/><stop offset="0.5" stop-color="#34705A"/><stop offset="1" stop-color="#204E50"/></linearGradient>
+<clipPath id="tile"><rect width="210" height="222" rx="8"/></clipPath>
+  </defs>
+<rect width="960" height="398" fill="#F8F4E9"/>
+<g fill="#243F42" font-family="Arial, Helvetica, sans-serif" font-size="20">
+<path fill="#286361" d="M0 0H79V64H0Z"/><text fill="#FFF6D8" x="39" y="41" text-anchor="middle" font-size="24" font-weight="bold">06</text>
+<text x="100" y="41" font-size="26" font-weight="bold">Один свет  /  четыре поверхности</text>
+<path d="M100 63H925" stroke="#ACC1B6"/>
+<g transform="translate(902 31)" fill="#AF653B"><path d="M-2 10Q-23 8-25-7Q-7-6-2 10M1 6Q1-13 21-15Q19 2 1 6"/></g>
+<g transform="translate(24 92)">
+<g clip-path="url(#tile)"><rect width="210" height="222" fill="url(#timber)"/>
+<path fill="#935338" d="M0 13Q43 15 96 38T210 60V70Q130 61 101 49T0 20ZM0 130Q84 142 117 119Q156 92 210 113V116Q156 99 119 127Q86 149 0 139Z"/>
+<path fill="#653F37" d="M0 159L68 164 111 173 126 167 115 175 210 179V189L110 182 13 171 0 174Z"/>
+<path fill="#F4C783" d="M0 174L24 170 109 182 173 186 117 187 94 192 85 185 16 175 0 180ZM7 28Q80 43 109 70T189 78Q153 103 110 77T7 28Z"/>
+<path fill="#935338" d="M91 82Q122 101 147 93Q162 82 190 84Q169 84 147 98Q111 103 91 82M130 80Q143 62 170 73Q154 90 130 80ZM0 208L102 198 38 207Z"/>
+<path fill="#653F37" d="M149 74Q153 71 160 75Q153 79 145 78Z"/>
+<path fill="#DA9056" d="M0 38L78 62 40 56 29 60 0 52ZM71 122L102 116 75 125 25 120Z"/></g>
+<text font-weight="bold" x="105" y="255" text-anchor="middle">Древесина</text>
+<text text-anchor="middle" x="105" y="282" font-size="18">Линия огибает сучок</text></g>
+<g transform="translate(258 92)">
+<g clip-path="url(#tile)"><rect width="210" height="222" fill="url(#stone)"/>
+<path fill="#ABB7B5" d="M0 0H210L144 22 134 34 112 38 82 83 52 101 0 87Z"/>
+<path fill="#DAD5BD" d="M0 63L40 69 57 65 95 33 107 35 75 76 51 87 0 74ZM120 48L143 26 171 24Z"/>
+<path fill="#606D84" d="M140 88L210 59V222H5L58 174 107 151Z"/>
+<path fill="#424E67" d="M210 115L175 128 150 172 168 201 117 222H210ZM141 93L118 102 103 127 91 133 84 160 94 137 109 130 119 110Z"/>
+<path fill="#8595A1" d="M138 92L176 84 169 103 163 95 131 115ZM0 191L35 182 49 173 10 197 0 212Z"/>
+<path fill="#ABB7B5" d="M150 173L168 142 181 133 173 128ZM32 103L49 111 32 115ZM50 123L67 115 63 121Z"/>
+<path fill="#C8C8B4" d="M78 140L89 124 113 112 97 126Z"/></g>
+<text font-weight="bold" x="105" y="255" text-anchor="middle">Камень</text>
+<text text-anchor="middle" x="105" y="282" font-size="18">Скол меняет тон</text></g>
+<g transform="translate(492 92)">
+<g clip-path="url(#tile)"><rect width="210" height="222" fill="#485462"/>
+<g transform="translate(101 110) rotate(-24)"><rect x="-76" y="-174" width="152" height="341" fill="url(#steel)"/>
+<path d="M-72-180V175M71-180V174" stroke="#DFE5DC" stroke-width="4"/>
+<path d="M-66-147L-58-84 -64-42ZM57-144L62-65 58-39ZM-37 123L-33 72 -26 69Z" fill="#B8C8CA"/>
+<path d="M-63-90L8-120 -14-96 -66-66ZM-67-47L65-100 67-57 -67 10Z" fill="#E6F3F2" opacity=".33"/>
+<circle cy="6" r="48" fill="#36454F"/><circle r="45" fill="url(#stud)"/>
+<path d="M-35-26Q-10-56 25-34L7-12 -25-8Z" fill="#DFE5DC"/>
+<path d="M-41 12Q-16 43 27 28Q-15 57-41 12" fill="#687C89"/>
+<path d="M68 33L58 39 66 44M-69 53L-52 46 -64 56" fill="#DFE5DC"/></g></g>
+<text font-weight="bold" x="105" y="255" text-anchor="middle">Сталь</text>
+<text text-anchor="middle" x="105" y="282" font-size="18">Подвижный блик</text></g>
+<g transform="translate(726 92)">
+<g clip-path="url(#tile)"><rect width="210" height="222" fill="url(#under)"/>
+<path d="M-9 205Q60 128 131 84T191 8" stroke="#34705A" stroke-width="9" fill="none"/>
+<g transform="translate(27 190) rotate(110) scale(1.2)"><path d="M0 0Q-42-27 3-68Q35-25 0 0" fill="#34705A"/><path d="M0 0Q-7-18 3-68Q35-25 0 0" fill="#204E50"/><path fill="#F2ECA3" opacity=".55" d="M-3-13L0-48 -1-23Z"/></g>
+<g transform="translate(74 169) rotate(70) scale(1.3)"><path d="M0 0Q-42-27 3-68Q35-25 0 0" fill="#619452"/><path d="M0 0Q-7-18 3-68Q35-25 0 0" fill="#34705A"/><path fill="#F2ECA3" opacity=".55" d="M-3-13L0-48 -1-23Z"/></g>
+<g transform="translate(115 124) rotate(78) scale(1.45)"><path d="M0 0Q-42-27 3-68Q35-25 0 0" fill="#619452"/><path d="M0 0Q-7-18 3-68Q35-25 0 0" fill="#34705A"/><path fill="#F2ECA3" opacity=".55" d="M-3-13L0-48 -1-23Z"/></g>
+<g transform="translate(152 84) rotate(98) scale(1.2)"><path d="M0 0Q-42-27 3-68Q35-25 0 0" fill="#619452"/><path d="M0 0Q-7-18 3-68Q35-25 0 0" fill="#34705A"/><path fill="#F2ECA3" opacity=".55" d="M-3-13L0-48 -1-23Z"/></g>
+<g transform="translate(80 149) rotate(-41) scale(1.5)"><path d="M0 0Q-42-27 3-68Q35-25 0 0" fill="#34705A"/><path d="M0 0Q-7-18 3-68Q35-25 0 0" fill="#204E50"/><path fill="#F2ECA3" opacity=".55" d="M-3-13L0-48 -1-23Z"/></g>
+<g transform="translate(75 148) rotate(20) scale(1.2)"><path d="M0 0Q-42-27 3-68Q35-25 0 0" fill="#619452"/><path d="M0 0Q-7-18 3-68Q35-25 0 0" fill="#34705A"/><path fill="#F2ECA3" opacity=".55" d="M-3-13L0-48 -1-23Z"/></g>
+<g transform="translate(37 177) rotate(-27) scale(1.35)"><path d="M0 0Q-42-27 3-68Q35-25 0 0" fill="#619452"/><path d="M0 0Q-7-18 3-68Q35-25 0 0" fill="#34705A"/><path fill="#F2ECA3" opacity=".55" d="M-3-13L0-48 -1-23Z"/></g>
+<g transform="translate(119 103) rotate(-28) scale(1.45)"><path d="M0 0Q-42-27 3-68Q35-25 0 0" fill="#9BBF59"/><path d="M0 0Q-7-18 3-68Q35-25 0 0" fill="#619452"/><path fill="#F2ECA3" opacity=".55" d="M-3-13L0-48 -1-23Z"/></g>
+<g transform="translate(116 104) rotate(43) scale(1.1)"><path d="M0 0Q-42-27 3-68Q35-25 0 0" fill="#9BBF59"/><path d="M0 0Q-7-18 3-68Q35-25 0 0" fill="#619452"/><path fill="#F2ECA3" opacity=".55" d="M-3-13L0-48 -1-23Z"/></g>
+<g transform="translate(153 70) rotate(76) scale(1.1)"><path d="M0 0Q-42-27 3-68Q35-25 0 0" fill="#9BBF59"/><path d="M0 0Q-7-18 3-68Q35-25 0 0" fill="#619452"/><path fill="#F2ECA3" opacity=".55" d="M-3-13L0-48 -1-23Z"/></g>
+<g transform="translate(158 70) rotate(15) scale(1.1)"><path d="M0 0Q-42-27 3-68Q35-25 0 0" fill="#D9DF7B"/><path d="M0 0Q-7-18 3-68Q35-25 0 0" fill="#9BBF59"/><path fill="#F2ECA3" opacity=".55" d="M-3-13L0-48 -1-23Z"/></g>
+<g transform="translate(130 48) rotate(-45) scale(0.9)"><path d="M0 0Q-42-27 3-68Q35-25 0 0" fill="#D9DF7B"/><path d="M0 0Q-7-18 3-68Q35-25 0 0" fill="#9BBF59"/><path fill="#F2ECA3" opacity=".55" d="M-3-13L0-48 -1-23Z"/></g>
+<g transform="translate(40 56) rotate(-38) scale(0.97)"><path d="M0 0Q-42-27 3-68Q35-25 0 0" fill="#9BBF59"/><path d="M0 0Q-7-18 3-68Q35-25 0 0" fill="#619452"/><path fill="#F2ECA3" opacity=".55" d="M-3-13L0-48 -1-23Z"/></g></g>
+<text font-weight="bold" x="105" y="255" text-anchor="middle">Листва</text>
+<text text-anchor="middle" x="105" y="282" font-size="18">Светлая верхушка</text></g>
+</g>
+</svg>

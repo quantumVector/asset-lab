@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="350" viewBox="0 0 960 350" role="img" aria-labelledby="title desc">
+  <title id="title">Текстура  /  сколько оставить пустым</title>
+  <desc id="desc">Слева волокна сходятся у сучка, справа полосы одной частоты заполняют всю доску. Под образцами показана плотность штрихов.</desc>
+  <defs>
+<linearGradient id="face" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#DC975B"/><stop offset="0.5" stop-color="#C97F49"/><stop offset="1" stop-color="#AA6039"/></linearGradient>
+<clipPath id="board"><rect width="392" height="130" rx="3"/></clipPath>
+  </defs>
+<rect width="960" height="350" fill="#F8F4E9"/>
+<g fill="#243F42" font-family="Arial, Helvetica, sans-serif" font-size="20">
+<path fill="#286361" d="M0 0H79V64H0Z"/><text fill="#FFF6D8" x="39" y="41" text-anchor="middle" font-size="24" font-weight="bold">04</text>
+<text x="100" y="41" font-size="26" font-weight="bold">Текстура  /  сколько оставить пустым</text>
+<path d="M100 63H925" stroke="#ACC1B6"/>
+<g transform="translate(902 31)" fill="#AF653B"><path d="M-2 10Q-23 8-25-7Q-7-6-2 10M1 6Q1-13 21-15Q19 2 1 6"/></g>
+<g transform="translate(44 93)">
+<rect x="-3" y="-3" width="398" height="138" rx="7" fill="#804832"/><rect width="392" height="130" fill="url(#face)"/>
+<g clip-path="url(#board)"><path fill="#BC7846" d="M0 20L92 7 218 14 140 19 111 15 64 18 0 32ZM0 104Q92 81 179 107T392 108V129H0Z"/>
+<path fill="#8D4B32" d="M0 54Q34 46 74 57T129 56Q152 42 178 46Q148 48 136 58Q111 75 70 62Q51 54 0 60Z
+M0 79L22 74Q58 70 94 81T199 77Q150 93 118 89L62 80 0 91Z
+M11 31Q52 15 79 40Q106 52 127 39Q107 59 80 44Q54 23 11 31Z
+M73 37Q98 22 111 35Q101 48 73 37Z
+M292 78L389 65 358 73 375 74 320 79Z"/>
+<path fill="#EEB573" d="M5 62Q38 52 87 68Q66 66 31 63ZM80 45Q107 55 132 38Q113 56 91 51ZM109 76Q128 66 161 69L196 65Q164 74 109 76ZM330 82L388 70 381 77Z"/>
+<path d="M0 2L94 1 105 4 120 2 180 2 171 4 76 5 70 9 47 4 0 12Z" fill="#F4C783"/></g>
+<path d="M0 155H392" stroke="#DED6BF" stroke-width="13"/>
+<path d="M0 155H132M325 155H381" stroke="#286361" stroke-width="13"/>
+</g>
+<g transform="translate(524 93)">
+<rect x="-3" y="-3" width="398" height="138" rx="7" fill="#804832"/><rect width="392" height="130" fill="url(#face)"/>
+<g clip-path="url(#board)"><path d="M0 9q34 -6 66 0t66 0t66 0t66 0t66 0t66 0" stroke="#F4C783" stroke-width="4" fill="none"/>
+<path d="M0 19q34 -6 66 0t66 0t66 0t66 0t66 0t66 0" stroke="#7C4637" stroke-width="4" fill="none"/>
+<path d="M0 29q34 -6 66 0t66 0t66 0t66 0t66 0t66 0" stroke="#F4C783" stroke-width="4" fill="none"/>
+<path d="M0 39q34 -6 66 0t66 0t66 0t66 0t66 0t66 0" stroke="#7C4637" stroke-width="4" fill="none"/>
+<path d="M0 49q34 -6 66 0t66 0t66 0t66 0t66 0t66 0" stroke="#F4C783" stroke-width="4" fill="none"/>
+<path d="M0 59q34 -6 66 0t66 0t66 0t66 0t66 0t66 0" stroke="#7C4637" stroke-width="4" fill="none"/>
+<path d="M0 69q34 -6 66 0t66 0t66 0t66 0t66 0t66 0" stroke="#F4C783" stroke-width="4" fill="none"/>
+<path d="M0 79q34 -6 66 0t66 0t66 0t66 0t66 0t66 0" stroke="#7C4637" stroke-width="4" fill="none"/>
+<path d="M0 89q34 -6 66 0t66 0t66 0t66 0t66 0t66 0" stroke="#F4C783" stroke-width="4" fill="none"/>
+<path d="M0 99q34 -6 66 0t66 0t66 0t66 0t66 0t66 0" stroke="#7C4637" stroke-width="4" fill="none"/>
+<path d="M0 109q34 -6 66 0t66 0t66 0t66 0t66 0t66 0" stroke="#F4C783" stroke-width="4" fill="none"/>
+<path d="M0 119q34 -6 66 0t66 0t66 0t66 0t66 0t66 0" stroke="#7C4637" stroke-width="4" fill="none"/></g>
+<path d="M0 155H392" stroke="#DED6BF" stroke-width="13"/>
+<path d="M0 155H392" stroke="#BC6947" stroke-width="13"/>
+</g><g text-anchor="middle" transform="translate(240 296)"><text font-size="22" font-weight="bold" fill="#286361">Группа и пауза</text><text y="29" font-size="19">Сучок слева, короткий штрих у края</text></g>
+<g text-anchor="middle" transform="translate(720 296)"><text font-size="22" font-weight="bold" fill="#974B33">Равномерный шум</text><text y="29" font-size="19">Полосы спорят со стыками</text></g>
+</g>
+</svg>

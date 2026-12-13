@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="372" viewBox="0 0 960 372" role="img" aria-labelledby="title desc">
+  <title id="title">Фаска  /  ширина светового перехода</title>
+  <desc id="desc">Резкое ребро, узкая смягчённая грань и чрезмерное скругление на торце бруса. Под ними профили сечения.</desc>
+  <defs>
+<linearGradient id="face" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#CC884F"/><stop offset="1" stop-color="#A9613D"/></linearGradient>
+<linearGradient id="round" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#DF9B59"/><stop offset="0.25" stop-color="#F8C87B"/><stop offset="0.5" stop-color="#C27C49"/><stop offset="0.75" stop-color="#AE6037"/><stop offset="1" stop-color="#814431"/></linearGradient>
+  </defs>
+<rect width="960" height="372" fill="#F8F4E9"/>
+<g fill="#243F42" font-family="Arial, Helvetica, sans-serif" font-size="20">
+<path fill="#286361" d="M0 0H79V64H0Z"/><text fill="#FFF6D8" x="39" y="41" text-anchor="middle" font-size="24" font-weight="bold">02</text>
+<text x="100" y="41" font-size="26" font-weight="bold">Фаска  /  ширина светового перехода</text>
+<path d="M100 63H925" stroke="#ACC1B6"/>
+<g transform="translate(902 31)" fill="#AF653B"><path d="M-2 10Q-23 8-25-7Q-7-6-2 10M1 6Q1-13 21-15Q19 2 1 6"/></g>
+<g transform="translate(160 78)"><path fill="#DB9857" d="M-119 48L-59 8H126L66 48Z"/><path fill="#935338" d="M66 48L126 8V98L66 138Z"/>
+<path d="M-119 48H66V138H-119Z" fill="url(#face)"/>
+<path d="M-71 170H46V204" stroke="#40595B" stroke-width="4" fill="none" stroke-linejoin="round"/>
+<path d="M44 170h2v2" stroke="#C46939" stroke-width="5" fill="none"/></g>
+<g transform="translate(480 78)"><path fill="#DB9857" d="M-119 48L-61 10 119 10 68 44 58 48Z"/>
+<path fill="#935338" d="M66 58L72 49 124 14V96L66 135Z"/>
+<path d="M-119 56L-112 53 57 53 61 58V133H-119Z" fill="url(#face)"/>
+<path fill="#F4C783" d="M-119 48L58 48 68 44 119 10 124 14 72 49 66 58 57 53 -112 53 -119 56Z"/>
+<path fill="#A85D35" d="M-119 133H61V58L57 53 66 57V135L60 138H-119Z"/>
+<path fill="#FFF0BE" d="M-94 49L26 48 55 50 19 51Z"/>
+<path d="M-71 170H36L43 173 46 180V204" stroke="#40595B" stroke-width="4" fill="none" stroke-linejoin="round"/>
+<path d="M36 170L43 173 46 180" stroke="#C46939" stroke-width="5" fill="none"/></g>
+<g transform="translate(800 78)"><path fill="#DA9859" d="M-119 60Q-116 36-55 11Q-45 6-26 6H100Q128 7 126 47V72Q126 97 110 107L66 135 -119 137Z"/>
+<path fill="#935338" d="M44 137L99 32Q118 12 124 27Q129 34 126 80Q126 99 109 110L70 134Q54 140 44 137Z"/>
+<path fill="url(#round)" d="M-119 60Q-100 28-71 28H63Q96 29 87 64L72 110Q63 141 29 140H-119Z"/>
+<path d="M-71 170H10Q46 170 46 204" stroke="#40595B" stroke-width="4" fill="none" stroke-linejoin="round"/>
+<path d="M10 170Q46 170 46 204" stroke="#C46939" stroke-width="5" fill="none"/></g><g text-anchor="middle" transform="translate(160 316)"><text font-size="22" font-weight="bold" fill="#974B33">Острый угол</text><text y="29" font-size="19">Свет обрывается</text></g>
+<g text-anchor="middle" transform="translate(480 316)"><text font-size="22" font-weight="bold" fill="#286361">Короткий переход</text><text y="29" font-size="19">Плоскость сохранена</text></g>
+<g text-anchor="middle" transform="translate(800 316)"><text font-size="22" font-weight="bold" fill="#974B33">Слишком мягко</text><text y="29" font-size="19">Брус стал подушкой</text></g>
+</g>
+</svg>

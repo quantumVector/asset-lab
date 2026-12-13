@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="355" viewBox="0 0 960 355" role="img" aria-labelledby="title desc">
+  <title id="title">От контура к истории поверхности</title>
+  <desc id="desc">На одном валуне последовательно появляются плоскости скола, уступ, мох, росток и трещина.</desc>
+  <defs>
+<linearGradient id="front" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ABB7B5"/><stop offset="0.5" stop-color="#8595A1"/><stop offset="1" stop-color="#586680"/></linearGradient>
+  </defs>
+<rect width="960" height="355" fill="#F8F4E9"/>
+<g fill="#243F42" font-family="Arial, Helvetica, sans-serif" font-size="20">
+<path fill="#286361" d="M0 0H79V64H0Z"/><text fill="#FFF6D8" x="39" y="41" text-anchor="middle" font-size="24" font-weight="bold">01</text>
+<text x="100" y="41" font-size="26" font-weight="bold">От контура к истории поверхности</text>
+<path d="M100 63H925" stroke="#ACC1B6"/>
+<g transform="translate(902 31)" fill="#AF653B"><path d="M-2 10Q-23 8-25-7Q-7-6-2 10M1 6Q1-13 21-15Q19 2 1 6"/></g>
+<g transform="translate(160 103)">
+<ellipse fill="#E0DDCE" cy="152" rx="141" ry="20"/>
+<path d="M-132 141L-118 91 -96 80 -66 33 -14 9 71 25 106 78 104 100 127 114 137 143 92 158 -72 164Z"/>
+</g>
+<g transform="translate(480 103)">
+<ellipse fill="#E0DDCE" cy="152" rx="141" ry="20"/>
+<path d="M-132 141L-118 91 -96 80 -66 33 -14 9 71 25 106 78 104 100 127 114 137 143 92 158 -72 164Z" fill="url(#front)"/>
+<path fill="#B9C4BF" d="M-96 80L-66 33 -14 9 71 25 27 57 -55 75Z"/>
+<path fill="#DAD5BD" d="M-66 33L-14 9 71 25 9 27 -22 38 -44 36 -73 55Z"/>
+<path fill="#606D84" d="M71 25L106 78 104 100 83 135 5 151 27 57Z"/>
+<path fill="#424E67" d="M106 78L104 100 127 114 137 143 92 158 33 160 10 147 64 121Z"/>
+<path fill="#758899" d="M-132 141L-118 91 -96 80 -68 96 -74 145 -58 163 -72 164Z"/>
+<path fill="#ABB7B5" d="M-118 91L-96 80 -60 79 -45 92 -68 96Z"/>
+<path fill="#56647B" d="M-68 96L-45 92 -38 127 -74 145Z"/>
+<path fill="#8595A1" d="M24 140L46 102 87 91 115 105 127 137 80 155 35 153Z"/>
+<path fill="#ABB7B5" d="M24 140L46 102 87 91 96 110 59 116Z"/>
+<path fill="#606D84" d="M96 110L87 91 115 105 127 137 80 155Z"/>
+</g>
+<g transform="translate(800 103)">
+<ellipse fill="#E0DDCE" cy="152" rx="141" ry="20"/>
+<path d="M-132 141L-118 91 -96 80 -66 33 -14 9 71 25 106 78 104 100 127 114 137 143 92 158 -72 164Z" fill="url(#front)"/>
+<path fill="#B9C4BF" d="M-96 80L-66 33 -14 9 71 25 27 57 -55 75Z"/>
+<path fill="#DAD5BD" d="M-66 33L-14 9 71 25 9 27 -22 38 -44 36 -73 55Z"/>
+<path fill="#606D84" d="M71 25L106 78 104 100 83 135 5 151 27 57Z"/>
+<path fill="#424E67" d="M106 78L104 100 127 114 137 143 92 158 33 160 10 147 64 121Z"/>
+<path fill="#758899" d="M-132 141L-118 91 -96 80 -68 96 -74 145 -58 163 -72 164Z"/>
+<path fill="#ABB7B5" d="M-118 91L-96 80 -60 79 -45 92 -68 96Z"/>
+<path fill="#56647B" d="M-68 96L-45 92 -38 127 -74 145Z"/>
+<path fill="#8595A1" d="M24 140L46 102 87 91 115 105 127 137 80 155 35 153Z"/>
+<path fill="#ABB7B5" d="M24 140L46 102 87 91 96 110 59 116Z"/>
+<path fill="#606D84" d="M96 110L87 91 115 105 127 137 80 155Z"/><path fill="#34705A" d="M-94 76L-62 38 -33 27 8 28 23 33 50 33 24 56 7 58 -11 78 -20 66 -32 78 -60 75 -67 83Z"/>
+<path fill="#9BBF59" d="M-88 69L-58 34 -35 27 -22 16 12 21 23 31 53 32 27 42 -12 46 -21 54 -47 52 -55 63Z"/>
+<path fill="#619452" d="M-11 46L26 42 9 51 4 61 -12 62 -20 72 -24 59 -43 68 -64 66 -39 49Z"/>
+<path fill="#D9DF7B" d="M-69 46L-59 34 -32 27 -21 17 -3 21 -20 25 -29 36 -34 33 -49 41Z"/>
+<path fill="#286361" d="M-31 31Q-60 12-63-4Q-39-1-31 31M-30 29Q-42-3-23-13Q-18 6-30 29M-29 25Q-17 3-2 7Q-7 19-29 25"/>
+<path fill="#9BBF59" d="M-32 29L-63-4Q-43-4-32 29M-32 24L-23-13Q-18 1-32 24"/>
+<path fill="#50637A" d="M4 66L-5 92 -18 96 -15 113 -21 131 -19 111 -23 94 -10 90Z"/>
+<path fill="#DAD5BD" d="M-19 101L-15 100 -13 111 -20 126 -14 113ZM45 103L86 91 95 105 84 98ZM-6 78L2 66 -5 89 -13 92Z"/>
+<g fill="#9BBF59"><path d="M-66 143Q-89 135-89 117L-69 134Q-68 117-52 107L-61 130 -41 124 -58 143Z"/><circle cx="-42" cy="79" r="4"/><circle cx="-27" cy="84" r="2.8"/></g>
+<path d="M-49 146L-28 138 -24 148 -34 154 -52 153ZM12 152L21 145 31 150 32 158 13 159Z" fill="#697C8C"/>
+</g><g text-anchor="middle" transform="translate(160 299)"><text font-size="22" font-weight="bold" fill="#286361">Масса</text><text y="29" font-size="19">Наклон и опора</text></g>
+<g text-anchor="middle" transform="translate(480 299)"><text font-size="22" font-weight="bold" fill="#286361">Конструкция</text><text y="29" font-size="19">Плато и два уступа</text></g>
+<g text-anchor="middle" transform="translate(800 299)"><text font-size="22" font-weight="bold" fill="#286361">Акцент</text><text y="29" font-size="19">Мох в ложбине</text></g>
+</g>
+</svg>
