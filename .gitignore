@@ -36,9 +36,12 @@ node_modules/
 .vercel/
 /apps/web/out/
 *.tsbuildinfo
-coverage/
-playwright-report/
-test-results/
+/coverage/
+/playwright-report/
+/test-results/
+/apps/web/coverage/
+/apps/web/playwright-report/
+/apps/web/test-results/
 
 # Исходники .blend, GLB, изображения, отчёты экспериментов
 # и файлы фиксации зависимостей остаются видимыми для Git.
