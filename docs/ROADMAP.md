@@ -6,8 +6,8 @@
 |---|---|---|---|
 | INFRA-001 | MCP Connectivity Test | APPROVED | Связность MCP, 6/6 PASS |
 | INFRA-002 | Production Pipeline Test | APPROVED | Локальный цикл производства и повторного импорта, 17/17 PASS |
-| TASK-001 | Project Foundation | READY FOR RE-REVIEW | Структура, документация, [исходная передача](tasks/TASK-001.md) и [исправления по REVIEW-001](tasks/TASK-001-FIX-01.md) |
-| TASK-002 | Art Direction and Art Bible | BLOCKED | Художественный язык и ориентиры для первой работы. Этап не начат, нужны повторное ревью и утверждение TASK-001 пользователем |
+| TASK-001 | Project Foundation | APPROVED | Структура и документация с обоими исправлениями. [Решение пользователя](tasks/TASK-001.md#approval-001) по итогам [REVIEW-001-R3](reviews/REVIEW-001-R3.md) |
+| TASK-002 | Art Direction and Art Bible | READY TO START | Художественный язык и ориентиры для первой работы. Этап не начат, требуется отдельная постановка |
 | TASK-003 | First Stylized Wooden Crate | PLANNED | Новый авторский ящик, воспроизводимый исходник, экспорт, превью и замеры |
 | TASK-004 | Independent Asset Review | PLANNED | Независимые Technical и Artistic, исправления и повторная проверка. При двух PASS модель ожидает Web в `AWAITING_WEB` |
 | TASK-005 | Reusable Asset Production Pipeline | PLANNED | Повторяемый экспорт, схема записи, измерения, проверки и сравнение вариантов оптимизации |
