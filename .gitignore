@@ -1,0 +1,44 @@
+# Локальные файлы ОС, редакторов и окружения
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+.env
+.env.*
+!.env.example
+
+# Личные параметры, ключи и временные экспорты (R01-05)
+.mcp.json
+.codex/config.toml
+.npmrc
+local.key
+/secrets/
+credentials.local.json
+*.glb.tmp
+
+# Копии Blender, рабочие сцены и промежуточные результаты
+*.blend[0-9]*
+*.blend@
+/work/
+
+# Локальные инструменты и кеши Python
+/.tools/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Сборки и отчёты веб-инструментов
+node_modules/
+.pnpm-store/
+.next/
+.vercel/
+/apps/web/out/
+*.tsbuildinfo
+coverage/
+playwright-report/
+test-results/
+
+# Исходники .blend, GLB, изображения, отчёты экспериментов
+# и файлы фиксации зависимостей остаются видимыми для Git.

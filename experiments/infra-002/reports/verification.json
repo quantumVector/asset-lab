@@ -1,0 +1,555 @@
+{
+  "blender": "5.3.1",
+  "addon": "2.3",
+  "protocol": 19,
+  "absolute_tolerance": 1e-06,
+  "files": {
+    "exports/rock.glb": {
+      "bytes": 111480,
+      "sha256": "c4e8c09eb9ddf9c87af21ee591b05ba5e241830e89e5e9ec2e0c9d0afa083e89"
+    },
+    "exports/technical-demo.glb": {
+      "bytes": 941660,
+      "sha256": "348e6936c77c11be5951f4c01ee5b07a7838229cf38c87d34348126adbff4b63"
+    },
+    "exports/tree.glb": {
+      "bytes": 237176,
+      "sha256": "70f435d08669e8a5172798f24b428eba3d9cf74ca89abcfc0fc7208ac97397f5"
+    },
+    "exports/wooden-crate.glb": {
+      "bytes": 590584,
+      "sha256": "2e8ec523b22411a3d38c102d7cba5401d2ef575d7e3bff48c992627661737fe7"
+    },
+    "renders/mcp-material.png": {
+      "bytes": 750745,
+      "sha256": "9d95945cd588652b50ab7fe6a03561571f99c625b296bac3b6c7cc4f3e1e4b6b",
+      "png_size": [
+        1000,
+        625
+      ]
+    },
+    "renders/mcp-rendered.png": {
+      "bytes": 767646,
+      "sha256": "147e7311eb0da28e752e372b5af19e1f1847a16cff427e9441a3527c379b419f",
+      "png_size": [
+        1000,
+        625
+      ]
+    },
+    "renders/mcp-solid.png": {
+      "bytes": 144653,
+      "sha256": "d058fbd5a96e14b3370a3bd0a95aba3ce0fe1ecb1ba041883afb242deb158fb2",
+      "png_size": [
+        1000,
+        625
+      ]
+    },
+    "renders/preview.png": {
+      "bytes": 1575920,
+      "sha256": "df862eab546b5bddce5eaaba27d22ec5f940ef475bd64bbccf5d3e14eceb5c91",
+      "png_size": [
+        1600,
+        1000
+      ]
+    },
+    "source/technical-demo.blend": {
+      "bytes": 487040,
+      "sha256": "67b21116d3bdebd4379889fae3fccaaf02ceb7812cdcf29a0b604440575f2fef"
+    }
+  },
+  "roundtrip": [
+    {
+      "file": "wooden-crate",
+      "import_scene": "Check wooden-crate",
+      "objects": 68,
+      "meshes": 67,
+      "vertices": 3128,
+      "imported_vertices": 11688,
+      "triangles": 5988,
+      "materials": [
+        "Iron • Studs",
+        "Oak • Gold",
+        "Oak • Toasted"
+      ],
+      "images": {
+        "OakGrain": {
+          "size": [
+            512,
+            256
+          ],
+          "max_channel_delta": 0,
+          "packed_bytes": 158743,
+          "image_sha256": "80213ac31f0131bdebc01c43eb72b063d84028d4bdb362ee532b6b978a0df82b"
+        }
+      },
+      "dimensions_m": [
+        2.2458423376083374,
+        2.101972758769989,
+        1.6416000163670668
+      ],
+      "imported_dimensions_m": [
+        2.245842158794403,
+        2.101972758769989,
+        1.6416003218306372
+      ],
+      "max_size_delta_m": 3.0546357043803596e-07,
+      "max_local_delta": 8.344650268554688e-07,
+      "max_world_delta": 4.76837158203125e-07,
+      "max_uv_delta": 2.9802322387695312e-08,
+      "max_pbr_delta": 0,
+      "geometry_mismatches": [],
+      "lights": {},
+      "bevels_applied": 43,
+      "bevel_before_vertices": 344,
+      "bevel_after_vertices": 2408,
+      "glb": {
+        "bytes": 590584,
+        "position_count": 11688,
+        "triangles": 5988,
+        "min_uv_triangle_area": 2.5412370554533936e-06,
+        "cameras": [],
+        "lights": [],
+        "pbr": {
+          "Oak • Gold": {
+            "baseColorTexture": {
+              "index": 0
+            },
+            "metallicFactor": 0,
+            "roughnessFactor": 0.5899999737739563
+          },
+          "Iron • Studs": {
+            "baseColorFactor": [
+              0.08299999684095383,
+              0.06599999964237213,
+              0.04800000041723251,
+              1
+            ],
+            "metallicFactor": 0.7200000286102295,
+            "roughnessFactor": 0.41999998688697815
+          },
+          "Oak • Toasted": {
+            "baseColorFactor": [
+              0.36000001430511475,
+              0.13300000131130219,
+              0.04100000113248825,
+              1
+            ],
+            "metallicFactor": 0,
+            "roughnessFactor": 0.6499999761581421
+          }
+        },
+        "base_color_images": {
+          "Oak • Gold": "OakGrain"
+        }
+      },
+      "status": "PASS"
+    },
+    {
+      "file": "rock",
+      "import_scene": "Check rock",
+      "objects": 2,
+      "meshes": 1,
+      "vertices": 91,
+      "imported_vertices": 520,
+      "triangles": 178,
+      "materials": [
+        "Slate • Blue"
+      ],
+      "images": {
+        "SlateGrain": {
+          "size": [
+            256,
+            256
+          ],
+          "max_channel_delta": 0,
+          "packed_bytes": 92216,
+          "image_sha256": "2c9278f4bd63d51c8572b43e700ed895deb5ce46c9528e45767baa3ed3c0681a"
+        }
+      },
+      "dimensions_m": [
+        1.4087870419025421,
+        1.0793245434761047,
+        0.9677045345306396
+      ],
+      "imported_dimensions_m": [
+        1.4087870419025421,
+        1.0793245434761047,
+        0.9677045345306396
+      ],
+      "max_size_delta_m": 0,
+      "max_local_delta": 0,
+      "max_world_delta": 0,
+      "max_uv_delta": 2.9802322387695312e-08,
+      "max_pbr_delta": 0,
+      "geometry_mismatches": [],
+      "lights": {},
+      "bevels_applied": 1,
+      "bevel_before_vertices": 32,
+      "bevel_after_vertices": 91,
+      "glb": {
+        "bytes": 111480,
+        "position_count": 520,
+        "triangles": 178,
+        "min_uv_triangle_area": 1.1712765269678016e-05,
+        "cameras": [],
+        "lights": [],
+        "pbr": {
+          "Slate • Blue": {
+            "baseColorTexture": {
+              "index": 0
+            },
+            "metallicFactor": 0,
+            "roughnessFactor": 0.8799999952316284
+          }
+        },
+        "base_color_images": {
+          "Slate • Blue": "SlateGrain"
+        }
+      },
+      "status": "PASS"
+    },
+    {
+      "file": "tree",
+      "import_scene": "Check tree",
+      "objects": 32,
+      "meshes": 31,
+      "vertices": 1021,
+      "imported_vertices": 5527,
+      "triangles": 1918,
+      "materials": [
+        "Bark • Umber",
+        "Leaf • Apple",
+        "Leaf • Fern",
+        "Leaf • Lime",
+        "Leaf • Spruce"
+      ],
+      "images": {
+        "LeafMottle": {
+          "size": [
+            128,
+            128
+          ],
+          "max_channel_delta": 0,
+          "packed_bytes": 19131,
+          "image_sha256": "ed1021f875f2a7540febff947a9e2659730e579bdd88356ab62c0689066ee7d0"
+        }
+      },
+      "dimensions_m": [
+        3.386324256658554,
+        2.3193829357624054,
+        4.15043830871582
+      ],
+      "imported_dimensions_m": [
+        3.3863243758678436,
+        2.319382905960083,
+        4.15043830871582
+      ],
+      "max_size_delta_m": 1.1920928955078125e-07,
+      "max_local_delta": 2.384185791015625e-07,
+      "max_world_delta": 1.1920928955078125e-07,
+      "max_uv_delta": 2.9802322387695312e-08,
+      "max_pbr_delta": 0,
+      "geometry_mismatches": [],
+      "lights": {},
+      "bevels_applied": 0,
+      "bevel_before_vertices": 0,
+      "bevel_after_vertices": 0,
+      "glb": {
+        "bytes": 237176,
+        "position_count": 5527,
+        "triangles": 1918,
+        "min_uv_triangle_area": 1.610254807360434e-05,
+        "cameras": [],
+        "lights": [],
+        "pbr": {
+          "Bark • Umber": {
+            "baseColorFactor": [
+              0.2549999952316284,
+              0.0949999988079071,
+              0.03799999877810478,
+              1
+            ],
+            "metallicFactor": 0,
+            "roughnessFactor": 0.8299999833106995
+          },
+          "Leaf • Fern": {
+            "baseColorFactor": [
+              0.09200000017881393,
+              0.3050000071525574,
+              0.0860000029206276,
+              1
+            ],
+            "metallicFactor": 0,
+            "roughnessFactor": 0.7799999713897705
+          },
+          "Leaf • Apple": {
+            "baseColorTexture": {
+              "index": 0
+            },
+            "metallicFactor": 0,
+            "roughnessFactor": 0.7799999713897705
+          },
+          "Leaf • Spruce": {
+            "baseColorFactor": [
+              0.03799999877810478,
+              0.18400000035762787,
+              0.08699999749660492,
+              1
+            ],
+            "metallicFactor": 0,
+            "roughnessFactor": 0.7900000214576721
+          },
+          "Leaf • Lime": {
+            "baseColorFactor": [
+              0.47999998927116394,
+              0.6800000071525574,
+              0.0860000029206276,
+              1
+            ],
+            "metallicFactor": 0,
+            "roughnessFactor": 0.7699999809265137
+          }
+        },
+        "base_color_images": {
+          "Leaf • Apple": "LeafMottle"
+        }
+      },
+      "status": "PASS"
+    },
+    {
+      "file": "technical-demo",
+      "import_scene": "Check technical-demo",
+      "objects": 107,
+      "meshes": 100,
+      "vertices": 4244,
+      "imported_vertices": 17739,
+      "triangles": 8086,
+      "materials": [
+        "Bark • Umber",
+        "Iron • Studs",
+        "Leaf • Apple",
+        "Leaf • Fern",
+        "Leaf • Lime",
+        "Leaf • Spruce",
+        "Oak • Gold",
+        "Oak • Toasted",
+        "Slate • Blue",
+        "Studio • Sand"
+      ],
+      "images": {
+        "OakGrain": {
+          "size": [
+            512,
+            256
+          ],
+          "max_channel_delta": 0,
+          "packed_bytes": 158743,
+          "image_sha256": "80213ac31f0131bdebc01c43eb72b063d84028d4bdb362ee532b6b978a0df82b"
+        },
+        "SlateGrain": {
+          "size": [
+            256,
+            256
+          ],
+          "max_channel_delta": 0,
+          "packed_bytes": 92216,
+          "image_sha256": "2c9278f4bd63d51c8572b43e700ed895deb5ce46c9528e45767baa3ed3c0681a"
+        },
+        "LeafMottle": {
+          "size": [
+            128,
+            128
+          ],
+          "max_channel_delta": 0,
+          "packed_bytes": 19131,
+          "image_sha256": "ed1021f875f2a7540febff947a9e2659730e579bdd88356ab62c0689066ee7d0"
+        }
+      },
+      "dimensions_m": [
+        13.900169849395752,
+        18.085440158843994,
+        4.153437614440918
+      ],
+      "imported_dimensions_m": [
+        13.900169849395752,
+        18.085440158843994,
+        4.153437614440918
+      ],
+      "max_size_delta_m": 0,
+      "max_local_delta": 8.344650268554688e-07,
+      "max_world_delta": 4.76837158203125e-07,
+      "max_uv_delta": 2.9802322387695312e-08,
+      "max_pbr_delta": 0,
+      "geometry_mismatches": [],
+      "lights": {
+        "Studio | Key": {
+          "energy": 3.200000047683716,
+          "energy_delta": 0,
+          "color_delta": 0
+        },
+        "Studio | Fill": {
+          "energy": 595,
+          "energy_delta": 0,
+          "color_delta": 0
+        },
+        "Studio | Rim": {
+          "energy": 1040,
+          "energy_delta": 0,
+          "color_delta": 0
+        }
+      },
+      "bevels_applied": 44,
+      "bevel_before_vertices": 376,
+      "bevel_after_vertices": 2499,
+      "glb": {
+        "bytes": 941660,
+        "position_count": 17739,
+        "triangles": 8086,
+        "min_uv_triangle_area": 2.5412370554533936e-06,
+        "cameras": [
+          {
+            "name": "Demo Camera",
+            "orthographic": {
+              "xmag": 4.429999828338623,
+              "ymag": 2.7687498927116394,
+              "zfar": 1000,
+              "znear": 0.10000000149011612
+            },
+            "type": "orthographic"
+          }
+        ],
+        "lights": [
+          {
+            "color": [
+              0.8019999861717224,
+              0.890999972820282,
+              1
+            ],
+            "intensity": 32339.090774199944,
+            "type": "point",
+            "name": "Fill"
+          },
+          {
+            "color": [
+              1,
+              0.8709999918937683,
+              0.7260000109672546
+            ],
+            "intensity": 2185.600032567978,
+            "type": "directional",
+            "name": "Key"
+          },
+          {
+            "color": [
+              1,
+              0.9100000262260437,
+              0.7149999737739563
+            ],
+            "intensity": 56525.46958851755,
+            "type": "point",
+            "name": "Rim"
+          }
+        ],
+        "pbr": {
+          "Slate • Blue": {
+            "baseColorTexture": {
+              "index": 0
+            },
+            "metallicFactor": 0,
+            "roughnessFactor": 0.8799999952316284
+          },
+          "Studio • Sand": {
+            "baseColorFactor": [
+              0.550000011920929,
+              0.5260000228881836,
+              0.49000000953674316,
+              1
+            ],
+            "metallicFactor": 0,
+            "roughnessFactor": 0.9300000071525574
+          },
+          "Bark • Umber": {
+            "baseColorFactor": [
+              0.2549999952316284,
+              0.0949999988079071,
+              0.03799999877810478,
+              1
+            ],
+            "metallicFactor": 0,
+            "roughnessFactor": 0.8299999833106995
+          },
+          "Leaf • Fern": {
+            "baseColorFactor": [
+              0.09200000017881393,
+              0.3050000071525574,
+              0.0860000029206276,
+              1
+            ],
+            "metallicFactor": 0,
+            "roughnessFactor": 0.7799999713897705
+          },
+          "Leaf • Apple": {
+            "baseColorTexture": {
+              "index": 1
+            },
+            "metallicFactor": 0,
+            "roughnessFactor": 0.7799999713897705
+          },
+          "Leaf • Spruce": {
+            "baseColorFactor": [
+              0.03799999877810478,
+              0.18400000035762787,
+              0.08699999749660492,
+              1
+            ],
+            "metallicFactor": 0,
+            "roughnessFactor": 0.7900000214576721
+          },
+          "Leaf • Lime": {
+            "baseColorFactor": [
+              0.47999998927116394,
+              0.6800000071525574,
+              0.0860000029206276,
+              1
+            ],
+            "metallicFactor": 0,
+            "roughnessFactor": 0.7699999809265137
+          },
+          "Oak • Gold": {
+            "baseColorTexture": {
+              "index": 2
+            },
+            "metallicFactor": 0,
+            "roughnessFactor": 0.5899999737739563
+          },
+          "Iron • Studs": {
+            "baseColorFactor": [
+              0.08299999684095383,
+              0.06599999964237213,
+              0.04800000041723251,
+              1
+            ],
+            "metallicFactor": 0.7200000286102295,
+            "roughnessFactor": 0.41999998688697815
+          },
+          "Oak • Toasted": {
+            "baseColorFactor": [
+              0.36000001430511475,
+              0.13300000131130219,
+              0.04100000113248825,
+              1
+            ],
+            "metallicFactor": 0,
+            "roughnessFactor": 0.6499999761581421
+          }
+        },
+        "base_color_images": {
+          "Slate • Blue": "SlateGrain",
+          "Leaf • Apple": "LeafMottle",
+          "Oak • Gold": "OakGrain"
+        }
+      },
+      "status": "PASS"
+    }
+  ]
+}
