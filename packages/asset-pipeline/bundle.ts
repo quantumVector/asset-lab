@@ -8,6 +8,7 @@ import {
   metrics,
   recipe,
   relativePath,
+  sha256,
   type Asset,
   type Metrics,
 } from "../asset-schema/index.ts";
@@ -16,6 +17,12 @@ import { pixels, rgbHash, sha } from "./images.ts";
 
 export function json(path: string) {
   return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(readFileSync(path)));
+}
+// Проверка и разбор одних и тех же байтов. Хеш поступает из независимой передачи.
+export function pinnedJson(path: string, expected: string) {
+  const bytes = readFileSync(path);
+  assert.equal(sha(bytes), sha256.parse(expected), "SHA-256 " + path);
+  return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
 }
 export function hash(path: string) {
   return sha(readFileSync(path));
@@ -130,14 +137,32 @@ export function bindings(repo: string, ledger: string, a: Asset, files: Record<s
   assert.equal(first.assetSha256, files["asset.json"], "Манифест в журнале");
   assert.equal(first.glbSha256, files[a.paths.glb], "GLB в журнале");
   assert.equal(first.revision, a.revision);
+  const git = (...args: string[]) =>
+    execFileSync("git", ["--no-replace-objects", ...args], { cwd: resolve(repo), stdio: ["ignore", "pipe", "pipe"] });
+  const revision = (commit: string, descendant: string) => {
+    assert.equal(git("cat-file", "-t", commit).toString().trim(), "commit", commit);
+    git("merge-base", "--is-ancestor", commit, descendant);
+  };
+  revision(first.reviewBase, "HEAD");
   const verified = [];
   for (const e of events) {
-    for (const [path, expected] of Object.entries(e.criteria))
+    if (e.type === "GATE_REVIEW") {
+      revision(e.reviewedCommit, e.reviewCommit);
+      revision(e.reviewCommit, "HEAD");
+      git("merge-base", "--is-ancestor", first.reviewBase, e.reviewedCommit);
+      const task = git("show", e.reviewedCommit + ":" + first.task).toString();
+      assert(task.includes(first.assetSha256) && task.includes(first.glbSha256),
+        "В проверенной ревизии отсутствует передача комплекта");
+    }
+    for (const [path, expected] of Object.entries(e.criteria)) {
       assert.equal(hash(regular(repo, path)), expected, "Критерий " + path);
+      if (e.type === "GATE_REVIEW")
+        assert.equal(sha(git("show", e.reviewedCommit + ":" + path)), expected, "Критерий ревизии " + path);
+    }
     for (const [path, expected] of Object.entries(e.evidence)) {
       const commit = e.type === "GATE_REVIEW" && path.startsWith("docs/") ? e.reviewCommit : null;
       const measured = commit
-        ? sha(execFileSync("git", ["show", commit + ":" + path], { cwd: resolve(repo) }))
+        ? sha(git("show", commit + ":" + path))
         : hash(regular(repo, path));
       assert.equal(measured, expected, "Доказательство " + path);
       verified.push({ path, commit, sha256: measured });
@@ -153,6 +178,7 @@ export function bindings(repo: string, ledger: string, a: Asset, files: Record<s
 }
 
 export function verifyMetrics(bytes: Buffer, m: Metrics) {
+  metrics.parse(m);
   const a = analyze(bytes, m.scene);
   for (const key of [
     "sha256",

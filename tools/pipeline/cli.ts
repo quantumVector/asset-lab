@@ -1,3 +1,5 @@
+import { execFileSync } from "node:child_process";
+import { verifyReceipt } from "./receipt.ts";
 import assert from "node:assert/strict";
 import { cpSync, readFileSync, realpathSync } from "node:fs";
 import { join, resolve, relative, isAbsolute } from "node:path";
@@ -13,7 +15,7 @@ import {
   sameFiles,
   verifyMetrics,
 } from "../../packages/asset-pipeline/bundle.ts";
-import { framePlan, frames, pair } from "../../packages/asset-pipeline/frames.ts";
+import { framePlan, frameProof, frames, pair } from "../../packages/asset-pipeline/frames.ts";
 import { compareRecipe, compareVariants } from "../../packages/asset-pipeline/variants.ts";
 import { sha256, blenderReport } from "../../packages/asset-schema/index.ts";
 import { command, execute, runDirectory, save, type Step } from "./report.ts";
@@ -26,13 +28,17 @@ function main() {
       trust: { type: "string" },
       reference: { type: "string" },
       frames: { type: "string" },
+      proof: { type: "string" },
+      "proof-replay": { type: "string" },
+      "proof-pairs": { type: "string" },
       reuse: { type: "string" },
+      "reuse-sha256": { type: "string" },
     },
   });
   const [mode, input] = positionals;
   assert(
     positionals.length === 2 && ["analyze", "run"].includes(mode),
-    "analyze GLB [--scene N] | run BUNDLE --trust SHA [--reference DIR --frames PLAN [--reuse RUN]]",
+    "analyze GLB [--scene N] | run BUNDLE --trust SHA [--reference DIR --frames PLAN --proof DIR --proof-replay SHA --proof-pairs SHA [--reuse RUN --reuse-sha256 SHA]]",
   );
   if (mode === "analyze") {
     assert(
@@ -50,7 +56,7 @@ function main() {
   const trust = sha256.parse(values.trust);
   assert(values.scene === undefined, "Для комплекта сцену задаёт рецепт");
   const external = values.reference !== undefined;
-  if (external) assert(values.reference && values.reuse !== "", "Пустой путь");
+  assert(values.reuse !== "" && values.reference !== "", "Пустой путь");
   assert(external === !!values.frames && (!values.reuse || external), "Требуются опись и каталог эталонов");
   const plan = external
     ? framePlan.parse(
@@ -64,6 +70,14 @@ function main() {
       )
     : {};
   if (values.frames) assert.equal(Object.keys(plan).length, values.frames.split(",").length, "Повтор группы");
+  const proofDir = values.proof;
+  assert(external ? proofDir : [proofDir, values["proof-replay"], values["proof-pairs"]]
+    .every((v) => v === undefined), "Для эталонов нужен независимый прогон --proof");
+  const origin = values.reuse !== undefined
+    ? { reused: true as const, sha256: sha256.parse(values["reuse-sha256"]) }
+    : { reused: false as const };
+  if (!origin.reused) assert(values["reuse-sha256"] === undefined, "Хеш без --reuse");
+  let proof: ReturnType<typeof frameProof>;
   const run = runDirectory(),
     bundle = join(run, "bundle");
   const ledger = "catalog/acceptance.json";
@@ -97,6 +111,11 @@ function main() {
   });
   add("journal", () => {
     bound = bindings(".", ledger, info.a, before);
+    if (external) {
+      proof = frameProof(
+        proofDir!, sha256.parse(values["proof-replay"]), sha256.parse(values["proof-pairs"]), before, plan,
+      );
+    }
     return bound;
   });
   add("glb", () => verifyMetrics(readFileSync(join(bundle, info.a.paths.glb)), info.m));
@@ -125,8 +144,20 @@ function main() {
       resolve(run),
     );
     const report = blenderReport.parse(json(regular(dest, "stats.json")));
-    if (id === "export" || id === "join") assert(report.glb, "Нет экспорта");
-    else assert(report.views, "Нет условий съёмки");
+    assert.equal(report.stats.root, info.r.master.root);
+    if (id === "export" || id === "join") {
+      assert(report.glb, "Нет экспорта");
+      assert.equal(report.stats.scene, info.r.master.scene);
+      assert.deepEqual(report.stats.collection, [info.r.master.collection]);
+      assert.deepEqual(report.stats.objects, [...info.r.master.parts].sort(), "Состав мастера");
+      const uv = Object.values(info.m.source.uv).reduce((sum, row) => sum + row.triangles, 0);
+      const corners = Object.values(report.coverage).reduce((sum, row) => sum + row.uv, 0);
+      assert.equal(corners, 3 * uv, "Покрытие UV исходника");
+    } else {
+      assert(report.views, "Нет условий съёмки");
+      const expected = id === "baseline" ? info.r.master.parts : info.m.roundtrip.stats.objects;
+      assert.deepEqual(report.stats.objects, [...expected].sort(), "Состав импорта");
+    }
     assert.equal(report.blender + " " + report.build, info.r.tools.blender, "Версия Blender");
     return report;
   }
@@ -142,32 +173,16 @@ function main() {
   });
   if (external) {
     add("reproduce", () => {
-      if (!values.reuse) {
-        command(run, "driver", "python3.12", ["-B", adapter, "bundle", trust], resolve(run));
+      const python = execFileSync("python3.12", ["-I", "-B", "-c", "import sys; print(sys.executable)"],
+        { encoding: "utf8" }).trim();
+      assert(isAbsolute(python), "Путь интерпретатора");
+      if (!origin.reused) {
+        command(run, "driver", python, ["-B", adapter, "bundle", trust], resolve(run));
       } else {
         const path = relative(realpathSync("work/pipeline"), realpathSync(replay));
         assert(path && !path.startsWith("..") && !path.includes("/"), "Требуется отдельный локальный запуск");
       }
-      const receipt = json(regular(replay, "replay.json"));
-      assert(
-        Number.isFinite(receipt.started) && Number.isFinite(receipt.ended) && receipt.started < receipt.ended,
-      );
-      regular(replay, "replay.out");
-      regular(replay, "replay.err");
-      assert.equal(receipt.exit, 0);
-      assert.equal(receipt.adapter, hash(adapter));
-      assert.equal(receipt.blender, process.env.BLENDER);
-      assert.deepEqual(receipt.command.slice(1), ["-B", "rebuild.py", realpathSync(root), "--full"]);
-      sameFiles(receipt.inputs, before);
-      sameFiles(inventory(join(replay, "bundle")), before);
-      sameFiles(inventory(root), receipt.outputs);
-      return {
-        replay,
-        reused: !!values.reuse,
-        receipt: join(replay, "replay.json"),
-        seconds: receipt.ended - receipt.started,
-        outputs: Object.keys(receipt.outputs).length,
-      };
+      return verifyReceipt(replay, origin, python, process.env.BLENDER!, adapter, before, proof.outputs);
     });
     add("optimization", () => compareVariants(root, info.r, info.m));
     add("recipe", () => {
@@ -233,7 +248,7 @@ function main() {
   });
   if (external) {
     add("frames", () => {
-      const result = frames(values.reference!, root, plan, run);
+      const result = frames(values.reference!, root, plan, run, proof);
       save(join(run, "pairs.json"), result);
       assert.equal(result.pixels, result.expected, "Декодированные пиксели");
       return {

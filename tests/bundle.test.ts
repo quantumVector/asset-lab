@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import {
   mkdtempSync,
   mkdirSync,
@@ -9,19 +9,21 @@ import {
   symlinkSync,
   writeFileSync,
   readFileSync,
+  realpathSync,
   existsSync,
   rmSync,
 } from "node:fs";
 import { join, dirname, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { PNG } from "pngjs";
-import { journal, relativePath, manifest, metrics, recipe } from "../packages/asset-schema/index.ts";
+import { blenderReport, journal, relativePath, manifest, metrics, recipe } from "../packages/asset-schema/index.ts";
 import { inspectBundle, bindings, verifyMetrics } from "../packages/asset-pipeline/bundle.ts";
-import { frames } from "../packages/asset-pipeline/frames.ts";
+import { frameProof, frames } from "../packages/asset-pipeline/frames.ts";
+import { verifyReceipt } from "../tools/pipeline/receipt.ts";
 import { fixture } from "./fixture.ts";
 
 const sha = (data: Buffer | string) => createHash("sha256").update(data).digest("hex");
-const commit = "a".repeat(40);
+
 function temp(t: { after: (fn: () => void) => void }) {
   const dir = mkdtempSync(join(tmpdir(), "asset-test-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -38,6 +40,16 @@ function image(red = 0) {
 }
 
 function synthetic(repo: string) {
+  const git = (...args: string[]) => execFileSync("git", args, { cwd: repo, encoding: "utf8" }).trim();
+  const snapshot = () => {
+    git("-c", "user.name=Test", "-c", "user.email=test@example.org", "-c", "commit.gpgSign=false",
+      "commit", "-qm", "Контроль");
+    return git("rev-parse", "HEAD");
+  };
+  git("init", "-q");
+  put(join(repo, "rules.md"), "rules");
+  git("add", "rules.md");
+  const commit = snapshot();
   const root = join(repo, "catalog/tile/v002");
   const identity = { id: "tile", version: "v002", revision: "A" };
   const paths = {
@@ -220,19 +232,27 @@ function synthetic(repo: string) {
     distributionAuthorized: false,
     immutable: true,
   };
+  put(join(repo, first.task), first.assetSha256 + " " + glb);
+  git("add", first.task);
+  const reviewedCommit = snapshot();
+  const report = "docs/reviews/REVIEW-001-TECHNICAL.md";
+  put(join(repo, report), "report");
+  git("add", report);
+  const reviewCommit = snapshot();
   const review = {
     ...shared,
     eventId: "second",
     type: "GATE_REVIEW",
     submissionEventId: "first",
-    reviewedCommit: commit,
-    reviewCommit: commit,
+    reviewedCommit,
+    reviewCommit,
+    evidence: { [report]: sha("report") },
     gate: "Technical",
     round: "R01",
     reviewer: "review",
     result: "PENDING",
     issues: [],
-    reportUrl: "https://example.org/proof",
+    reportUrl: "https://example.org/blob/" + reviewCommit + "/" + report,
   };
   put(join(repo, "proof.txt"), "test");
   put(join(repo, "rules.md"), "rules");
@@ -318,27 +338,62 @@ for (const defect of ["extra", "missing", "hash", "symlink", "short"])
     if (defect === "extra") assert.equal(readFileSync(join(root, ".DS_Store"), "utf8"), "Finder");
   });
 
-test("контроль кадров, разность и отсутствие пары", (t) => {
-  const dir = temp(t),
-    a = join(dir, "a"),
-    b = join(dir, "b");
-  function write(root: string, red: number) {
+const conditions = {
+  light: {}, support: {}, baseline_differences: {},
+  source_differences: {
+    "view.png": { size: [1, 1], changed: 0, max: 0, mean_abs: 0, rms: 0, above_8: 0, p99: 0 },
+  },
+};
+
+test("R005-06: происхождение, условия, замена пары, диагностика и состав", (t) => {
+  const dir = temp(t), a = join(dir, "a"), b = join(dir, "b"), proofDir = join(dir, "review");
+  const plan = { light: 1 }, file = "renders/light/view.png", list = "checks/light-frames.json";
+  function write(root: string, red: number, fields: object = conditions) {
     const data = image(red);
-    put(join(root, "renders/light/view.png"), data);
-    put(
-      join(root, "checks/light-frames.json"),
-      JSON.stringify({ light: 1, files: { "view.png": sha(data) } }),
-    );
+    put(join(root, file), data);
+    const bytes = JSON.stringify({ ...fields, files: { "view.png": sha(data) } });
+    put(join(root, list), bytes);
+    return bytes;
   }
+  const original = write(join(proofDir, "reproduction"), 0);
+  const outputs = { [list]: sha(original), [file]: sha(image()) };
+  const replay = JSON.stringify({ exit: 0, inputs: {}, outputs });
+  const pairs = JSON.stringify({ rows: [{
+    left: "ref/" + file, right: "review/reproduction/" + file, width: 1, height: 1,
+    pixelEqual: true, sha256: [outputs[file], outputs[file]],
+  }] });
+  put(join(proofDir, "replay.json"), replay);
+  put(join(proofDir, "pairs.json"), pairs);
+  const load = () => frameProof(proofDir, sha(replay), sha(pairs), {}, plan);
+  const proof = load();
+  const compare = () => frames(a, b, plan, dir, proof);
   write(a, 0);
   write(b, 0);
-  assert.equal(frames(a, b, { light: 1 }, dir).pixels, 1);
+  assert.equal(compare().pixels, 1);
+  assert.throws(() => frames(a, b, { other: 1 }, dir, proof));
+  assert.throws(() => frameProof(proofDir, sha(replay), sha(pairs), {}, { light: 1, extra: 1 }));
+  assert.throws(() => frameProof(proofDir, sha(replay), sha("wrong"), {}, plan));
+  for (const key of Object.keys(conditions)) {
+    const incomplete = { ...conditions };
+    Reflect.deleteProperty(incomplete, key);
+    write(a, 0, incomplete);
+    write(b, 0, incomplete);
+    assert.throws(compare);
+  }
+  write(a, 0, {});
+  write(b, 0, {});
+  assert.throws(compare);
+  write(a, 7);
   write(b, 7);
-  const [row] = frames(a, b, { light: 1 }, dir).rows;
+  assert.throws(compare, /Подмена эталона/);
+  write(a, 0);
+  const [row] = compare().rows;
   assert.deepEqual([row.changed, row.max, row.pixelEqual], [1, 7, false]);
   assert(existsSync(row.difference!));
-  renameSync(join(b, "renders/light/view.png"), join(b, "bad.png"));
-  assert.throws(() => frames(a, b, { light: 1 }, dir));
+  renameSync(join(b, file), join(b, "bad.png"));
+  assert.throws(compare);
+  write(join(proofDir, "reproduction"), 7);
+  assert.throws(load, /SHA-256/);
 });
 
 test("CLI: сбой, пропуски и неизменность", (t) => {
@@ -395,4 +450,115 @@ test("CLI analyze возвращает измерения или INVALID без 
   assert.equal(JSON.parse(readFileSync(report, "utf8")).rows[0].code, "INVALID");
   assert(!existsSync(join(dirname(report), "glb.json")));
   assert.equal(cli("--scene", "-1").status, 2);
+});
+
+test("R005-01: ревизии, доказательства, конфликт раунда и состояния замечаний", (t) => {
+  const repo = temp(t);
+  const { root, log, events, first, review } = synthetic(repo);
+  const { a, files } = inspectBundle(root);
+  const ok = { ...review, result: "PASS", status: { ...review.status, Technical: "PASS" } };
+  const fail = {
+    ...review, eventId: "other", result: "FAIL",
+    status: { ...review.status, Technical: "FAIL", Asset: "CHANGES_REQUIRED" },
+  };
+  function check(...rows: object[]) {
+    put(log, JSON.stringify({ ...events, events: [first, ...rows] }));
+    return bindings(repo, log, a, files).latest.Technical;
+  }
+  assert.equal(check(ok, { ...fail, round: "R02" }), "FAIL");
+  assert.throws(() => check(fail, ok), /Конфликт/);
+  for (const status of ["OPEN", "open", "OPЕN"])
+    assert.throws(() => check({ ...ok, issues: [{ id: "1", priority: "P1", status, note: "test" }] }));
+  const missing = "f".repeat(40);
+  const local = { "proof.txt": sha("test") };
+  for (const change of [
+    { evidence: local },
+    { evidence: { "docs/reviews/REVIEW-001-ARTISTIC.md": sha("report") } },
+    { reviewCommit: missing, evidence: local },
+    { reviewCommit: missing, reportUrl: review.reportUrl.replace(review.reviewCommit, missing) },
+    { reviewedCommit: missing },
+    { reviewedCommit: first.reviewBase },
+    { reportUrl: review.reportUrl.replace("TECHNICAL", "ARTISTIC") },
+  ])
+    assert.throws(() => check({ ...ok, ...change }));
+});
+
+test("R005-04: пересчитанный хеш не подтверждает противоречивые счётчики", (t) => {
+  const { root, a, bytes } = synthetic(temp(t));
+  const { m } = inspectBundle(root);
+  const path = a.paths.metrics;
+  for (const uv of [
+    { triangles: 1, degenerate: 999, overlaps: 0 },
+    { triangles: 1, degenerate: 0, overlaps: 1 },
+    { triangles: 2, degenerate: 0, overlaps: 0 },
+  ]) {
+    const changed = { ...m, source: { ...m.source, uv: { steel: uv } } };
+    const data = Buffer.from(JSON.stringify(changed));
+    put(join(root, path), data);
+    a.files[path] = { sha256: sha(data), bytes: data.length };
+    put(join(root, "asset.json"), JSON.stringify(a));
+    assert.throws(() => inspectBundle(root));
+    assert.throws(() => verifyMetrics(bytes, changed));
+  }
+});
+
+test("R005-04: дерево Blender должно быть полным и связным", (t) => {
+  const { m } = synthetic(temp(t));
+  const node = (parent: string | null) => ({
+    parent, matrix: Array.from({ length: 4 }, (_, i) => [0,1,2,3].map((j) => Number(i === j))),
+  });
+  const root = { tile: node(null) };
+  const hierarchy = { ...root, one: node("tile"), two: node("one") };
+  const stats = { ...m.roundtrip.stats, objects: ["one", "two"], triangles: 2, vertices: 6 };
+  const report = {
+    stats, hierarchy, blender: "test", build: "test", input: m.sha256,
+    coverage: { "": { faces: 2, normals: 6, uv: 0 } },
+  };
+  blenderReport.parse(report);
+  for (const bad of [
+    { stats: { ...stats, objects: [] }, hierarchy: root },
+    { stats: { ...stats, objects: ["one", "one"] } },
+    { hierarchy: { ...hierarchy, two: node("absent") } },
+    { hierarchy: { ...hierarchy, one: node("two") } },
+    { hierarchy: { ...hierarchy, one: node(null) } },
+    { hierarchy: { ...hierarchy, extra: node("tile") } },
+    { hierarchy: { ...root, one: node("tile") } },
+    { coverage: {} },
+  ]) assert(!blenderReport.safeParse({ ...report, ...bad }).success);
+});
+
+test("R005-05: вся команда, независимый хеш и полная опись", (t) => {
+  const dir = temp(t), root = join(dir, "reproduction"), adapter = join(dir, "adapter.py");
+  const saved = "checks/final-saved.json", log = "render-source.log";
+  const contents = { [saved]: "{}", [log]: "ok" };
+  const inputs = { "asset.json": sha("{}") };
+  const outputs = { [saved]: sha("{}"), [log]: sha("ok") };
+  put(join(dir, "bundle/asset.json"), "{}");
+  put(adapter, "adapter");
+  put(join(dir, "replay.out"), "");
+  put(join(dir, "replay.err"), "");
+  for (const [name, data] of Object.entries(contents)) put(join(root, name), data);
+  const original = {
+    command: ["/python", "-B", "rebuild.py", realpathSync(root), "--full"],
+    inputs, outputs, adapter: sha("adapter"), blender: "/blender", started: 1, ended: 2, exit: 0,
+  };
+  const pin = sha(JSON.stringify(original));
+  function verify(receipt: object, digest = pin) {
+    put(join(dir, "replay.json"), JSON.stringify(receipt));
+    return verifyReceipt(dir, { reused: true, sha256: digest }, "/python", "/blender", adapter, inputs, outputs);
+  }
+  assert.equal(verify(original).outputs, 2);
+  assert.throws(() => verify(original, ""));
+  const changed = structuredClone(original);
+  changed.command[0] = "/absent/review-005-python";
+  assert.throws(() => verify(changed), /SHA-256/);
+  assert.throws(() => verify(changed, sha(JSON.stringify(changed))), /python/);
+  renameSync(join(root, saved), join(dir, "removed"));
+  const lost = { ...original, outputs: { [log]: outputs[log] } };
+  assert.throws(() => verify(lost), /SHA-256/);
+  assert.throws(() => verify(lost, sha(JSON.stringify(lost))), /Состав повтора/);
+  renameSync(join(dir, "removed"), join(root, saved));
+  put(join(root, log), "");
+  assert.throws(() => verify({ ...original, outputs: { ...outputs, [log]: sha("") } }), /SHA-256/);
+  assert.throws(() => verify(original), /render-source/);
 });

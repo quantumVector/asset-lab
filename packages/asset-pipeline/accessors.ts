@@ -17,11 +17,18 @@ export function decode(doc: Document, bin: Buffer) {
       check(role === (view.target === 34962 ? "vertex" : "index"), path + ".target", role, view.target);
   };
   for (const image of doc.images) mark(image.bufferView, "image");
+  const vertexAccessor = new Map<number, number>();
   for (const m of doc.meshes)
     for (const p of m.primitives) {
       for (const i of Object.values(p.attributes)) {
         const v = doc.accessors[i]?.bufferView;
-        if (v !== undefined) mark(v, "vertex");
+        if (v === undefined) continue;
+        mark(v, "vertex");
+        const previous = vertexAccessor.get(v);
+        if (previous !== undefined && previous !== i)
+          check(doc.bufferViews[v].byteStride !== undefined, "bufferViews." + v + ".byteStride",
+            "явный шаг для разных вершинных accessor", [previous, i]);
+        vertexAccessor.set(v, i);
       }
       if (p.indices !== undefined) {
         const v = doc.accessors[p.indices]?.bufferView;
@@ -146,6 +153,15 @@ export function attributes(p: Primitive, path: string, decoded: Decoded) {
   check(pos.min && pos.max, path + ".attributes.POSITION", "min и max", { min: pos.min, max: pos.max });
   for (const [key, index] of Object.entries(p.attributes)) {
     const at = path + ".attributes." + key;
+    const set = /^(TEXCOORD|COLOR|JOINTS|WEIGHTS)_(\d+)$/.exec(key);
+    if (set) {
+      const n = Number(set[2]);
+      check(
+        Number.isSafeInteger(n) && String(n) === set[2] &&
+          (n === 0 || Object.hasOwn(p.attributes, set[1] + "_" + (n - 1))),
+        at, "наборы подряд от 0 без ведущих нулей", key,
+      );
+    }
     const a = ref(decoded, index, at);
     check(a.count === pos.count, at + ".count", String(pos.count), a.count);
     const float = a.componentType === 5126;

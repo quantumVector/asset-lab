@@ -141,14 +141,22 @@ export type Document = z.infer<typeof document>;
 export type Primitive = Document["meshes"][number]["primitives"][number];
 
 function extensions(raw: Record<string, unknown>) {
-  const found = new Map<string, string>();
+  const found = new Set<string>();
   function visit(obj: unknown, path: string) {
     if (!obj || typeof obj !== "object") return;
     for (const [k, v] of Object.entries(obj)) {
       if (k === "extras") continue;
       if (k === "extensions") {
         check(v && typeof v === "object" && !Array.isArray(v), path + ".extensions", "объект", v);
-        for (const name of Object.keys(v)) found.set(name, path + ".extensions." + name);
+        for (const [name, value] of Object.entries(v)) {
+          const at = path + ".extensions." + name;
+          if (name !== "KHR_materials_unlit")
+            throw new GlbError(at, "базовый профиль", name, "UNSUPPORTED");
+          check(Array.isArray(raw.materials) && raw.materials.includes(obj),
+            at, "расширение материала", path);
+          check(value && typeof value === "object" && !Array.isArray(value), at, "объект", value);
+          found.add(name);
+        }
       }
       visit(v, path + "." + k);
     }
@@ -170,13 +178,13 @@ function extensions(raw: Record<string, unknown>) {
   }
   const used = names("extensionsUsed"),
     required = names("extensionsRequired");
-  for (const name of new Set([...found.keys(), ...required, ...used])) {
-    const path = found.get(name) ?? (required.includes(name) ? "extensionsRequired" : "extensionsUsed");
+  for (const name of new Set([...found, ...required, ...used])) {
+    const path = required.includes(name) ? "extensionsRequired" : "extensionsUsed";
     // Разрешено только явно опциональное расширение освещения материала.
     if (name !== "KHR_materials_unlit" || required.includes(name))
       throw new GlbError(path, "базовый профиль", name, "UNSUPPORTED");
     check(
-      used.includes(name) && found.has(name) && /^\$\.materials\.\d+\.extensions\./.test(path),
+      used.includes(name) && found.has(name),
       path,
       "заявленное расширение материала",
       name,

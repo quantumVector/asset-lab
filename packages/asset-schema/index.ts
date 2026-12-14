@@ -66,6 +66,7 @@ export const manifest = z
 
 const preview = z.object({ width: positive, height: positive, rgb8_sha256: sha256 });
 const settings = z.record(text, z.union([z.boolean(), z.number(), text]));
+const parts = z.array(text).min(1).refine((names) => new Set(names).size === names.length, "Повтор детали");
 export const recipe = z.looseObject({
   schema: z.literal("1"),
   ...identity,
@@ -81,7 +82,7 @@ export const recipe = z.looseObject({
     scene: text,
     root: text,
     collection: text,
-    parts: z.array(text).min(1),
+    parts,
   }),
   glTF_scene: nat,
   export: settings,
@@ -95,7 +96,7 @@ export const recipe = z.looseObject({
 export const sceneStats = z.object({
   scene: text,
   root: text,
-  objects: z.array(text),
+  objects: parts,
   materials: z.array(text),
   collection: z.array(text),
   images: z.record(text, z.object({ sha256, size, space: text })),
@@ -164,9 +165,16 @@ export const metrics = z
       sha256,
       scene: text,
       vertices: positive,
-      object_names: z.array(text),
+      object_names: parts,
       counts: z.array(nat).length(4),
-      uv: z.record(text, z.object({ triangles: nat, degenerate: nat, overlaps: nat })),
+      uv: z.record(text, z.object({
+        triangles: nat, degenerate: nat, overlaps: nat, inverted: nat.optional(), within_pairs: nat.optional(),
+      }).refine((u) =>
+        u.degenerate + (u.inverted ?? 0) <= u.triangles &&
+        u.overlaps <= (u.within_pairs ?? Infinity) &&
+        (u.within_pairs ?? u.overlaps) <= u.triangles * (u.triangles - 1) / 2,
+        "Невозможные счётчики UV",
+      )),
     }),
     primitives: z.array(primitive),
     preview,
@@ -182,7 +190,15 @@ export const metrics = z
       m.primitives.length === m.mesh_primitives &&
       m.primitives.reduce((n, p) => n + p.T, 0) === m.unique_triangles &&
       m.modes.reduce((a, b) => a + b, 0) === m.mesh_primitives &&
+      m.primitives.every((p) => p.repeated <= p.degenerate && p.degenerate <= p.T) &&
       m.source.counts[0] === m.source.vertices &&
+      m.source.counts[2] <= m.source.counts[3] &&
+      m.source.counts[3] === m.scene_triangles &&
+      (!Object.keys(m.source.uv).length ||
+        Object.values(m.source.uv).reduce((sum, u) => sum + u.triangles, 0) === m.source.counts[3]) &&
+      m.mesh_nodes <= m.nodes &&
+      m.roundtrip.stats.objects.length === m.mesh_nodes &&
+      m.roundtrip.stats.root === m.root &&
       m.roundtrip.stats.triangles === m.scene_triangles,
     "Несогласованные метрики",
   );
@@ -229,11 +245,11 @@ export const review = z.strictObject({
   reviewedCommit: commit,
   reviewCommit: commit,
   gate,
-  round: z.string().regex(/^R\d{2,}$/),
+  round: z.string().regex(/^R(?:0[1-9]|[1-9]\d+)$/),
   reviewer: text,
   result,
   issues: z.array(
-    z.object({ id: text, priority: z.enum(["P0", "P1", "P2", "P3"]), status: text, note: text }),
+    z.object({ id: text, priority: z.enum(["P0", "P1", "P2", "P3"]), status: z.enum(["OPEN", "CLOSED"]), note: text }),
   ),
   reportUrl: z.url(),
   targetBuild: text.optional(),
@@ -247,6 +263,7 @@ export const journal = z
   })
   .superRefine(({ events }, ctx) => {
     const seen = new Set<string>();
+    const rounds = new Map<string, bigint>();
     const states = new Map<string, z.infer<typeof submission>>();
     for (const [i, e] of events.entries()) {
       const fail = (message: string) => ctx.addIssue({ code: "custom", path: ["events", i], message });
@@ -260,7 +277,8 @@ export const journal = z
           e.manifest !== `catalog/${key}/asset.json` ||
           e.glb !== `catalog/${key}/exports/${e.assetId}.glb` ||
           gate.options.some(
-            (g) => e.status[g] !== "PENDING" || e.criteriaByGate[g].some((p) => !e.criteria[p]),
+            (g) => e.status[g] !== "PENDING" || new Set(e.criteriaByGate[g]).size !== e.criteriaByGate[g].length ||
+              e.criteriaByGate[g].some((p) => !Object.hasOwn(e.criteria, p)),
           )
         )
           fail("Регистрация");
@@ -278,6 +296,19 @@ export const journal = z
         fail("Ссылка на передачу");
         continue;
       }
+      const direction = key + "/" + e.gate;
+      const round = /^R\d+$/.test(e.round) ? BigInt(e.round.slice(1)) : 0n;
+      if (round <= (rounds.get(direction) ?? 0n)) fail("Конфликт или возврат к прежнему раунду");
+      rounds.set(direction, round);
+      const url = URL.parse(e.reportUrl);
+      const reports = Object.keys(e.evidence).filter((path) =>
+        /^docs\/reviews\/REVIEW-[^/]+\.md$/.test(path) &&
+        path.endsWith("-" + e.gate.toUpperCase() + ".md") &&
+        url?.pathname.endsWith("/blob/" + e.reviewCommit + "/" + path),
+      );
+      if (reports.length !== 1) fail("Нет отчёта направления по ссылке на проверку");
+      if (new Set(e.issues.map((issue) => issue.id)).size !== e.issues.length)
+        fail("Повтор замечания");
       const criteria = s.criteriaByGate[e.gate];
       if (
         criteria.length !== Object.keys(e.criteria).length ||
@@ -321,6 +352,27 @@ const view = z.object({
   world: vec3,
   resolution: size,
 });
+function connected(
+  root: string, objects: string[], hierarchy: Record<string, { parent: string | null }>,
+) {
+  const names = new Set([root, ...objects]);
+  if (Object.keys(hierarchy).length !== names.size || hierarchy[root]?.parent !== null) return false;
+  const reached = new Set([root]);
+  for (const part of objects) {
+    const path = new Set<string>();
+    let name = part;
+    while (!reached.has(name)) {
+      if (path.has(name) || !names.has(name) || !Object.hasOwn(hierarchy, name)) return false;
+      path.add(name);
+      const parent = hierarchy[name].parent;
+      if (parent === null) return false;
+      name = parent;
+    }
+    for (const item of path) reached.add(item);
+  }
+  return true;
+}
+
 export const blenderReport = z
   .object({
     blender: text,
@@ -334,12 +386,11 @@ export const blenderReport = z
   })
   .refine(
     (r) =>
-      Object.hasOwn(r.hierarchy, r.stats.root) &&
-      r.hierarchy[r.stats.root].parent === null &&
-      r.stats.objects.every((name) => Object.hasOwn(r.hierarchy, name)) &&
+      connected(r.stats.root, r.stats.objects, r.hierarchy) &&
+      Object.keys(r.coverage).every((name) => !name || r.stats.materials.includes(name)) &&
       Object.values(r.coverage).reduce((total, c) => total + c.faces, 0) === r.stats.triangles &&
       Object.values(r.coverage).every(
-        (c) => c.normals === 3 * c.faces && (c.uv === 0 || c.uv === 3 * c.faces),
+        (c) => c.faces > 0 && c.normals === 3 * c.faces && (c.uv === 0 || c.uv === 3 * c.faces),
       ),
     "Неполные измерения сцены",
   );

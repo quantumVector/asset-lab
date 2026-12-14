@@ -242,11 +242,14 @@ test("ссылки и данные NORMAL и TEXCOORD_0", () => {
   const doc = {
     ...f.doc,
     buffers: [{ byteLength: b.length }],
-    bufferViews: [{ buffer: 0, byteLength: b.length }],
+    bufferViews: [
+      { buffer: 0, byteLength: 72, byteStride: 12 },
+      { buffer: 0, byteOffset: 72, byteLength: 24 },
+    ],
     accessors: [
       f.position,
       { type: "VEC3", componentType: 5126, bufferView: 0, byteOffset: 36, count: 3 },
-      { type: "VEC2", componentType: 5126, bufferView: 0, byteOffset: 72, count: 3 },
+      { type: "VEC2", componentType: 5126, bufferView: 1, byteOffset: 0, count: 3 },
     ],
   };
   Object.assign(f.primitive.attributes, { NORMAL: 1, TEXCOORD_0: 2 });
@@ -259,4 +262,58 @@ test("ссылки и данные NORMAL и TEXCOORD_0", () => {
   b.writeFloatLE(1, 44);
   doc.accessors[2].count = 2;
   rejects(glb(doc, b));
+});
+
+test("R005-02: повтор accessor и разные accessor без шага", () => {
+  const f = fixture();
+  Object.assign(f.primitive.attributes, { _EXTRA: 1 });
+  assert.equal(analyze(f.bytes()).scene_triangles, 2);
+  f.doc.accessors.push({ ...f.position });
+  Object.assign(f.primitive.attributes, { _EXTRA: 2 });
+  rejects(f.bytes());
+  Object.assign(f.doc.bufferViews[0], { byteStride: 12 });
+  assert.equal(analyze(f.bytes()).scene_triangles, 2);
+});
+
+for (const set of ["TEXCOORD", "COLOR", "JOINTS", "WEIGHTS"])
+  test("R005-02: нумерация " + set, () => {
+    const f = fixture();
+    Object.assign(f.doc, { accessors: [...f.doc.accessors, {
+      type: set === "TEXCOORD" ? "VEC2" : "VEC4", componentType: set === "JOINTS" ? 5121 : 5126, count: 6,
+    }] });
+    const attributes = { ...f.primitive.attributes };
+    for (const suffix of ["1", "00", "01"]) {
+      f.primitive.attributes = { ...attributes, [set + "_" + suffix]: 2 };
+      rejects(f.bytes());
+    }
+    f.primitive.attributes = { ...attributes, [set + "_0"]: 2, [set + "_2"]: 2 };
+    rejects(f.bytes());
+    Object.assign(f.primitive.attributes, { [set + "_1"]: 2 });
+    assert.equal(analyze(f.bytes()).scene_triangles, 2);
+  });
+
+test("R005-03: локальное отражение допустимо, сдвиг нет", () => {
+  const f = fixture();
+  const matrix = [-1,0,0,0, 0,2,0,0, 0,0,3,0, 0,0,0,1];
+  Object.assign(f.doc.nodes[0], { matrix });
+  assert.deepEqual(analyze(f.bytes()).bounds, [[-1, 0, 0], [0, 2, 3]]);
+  for (const index of [4, 8, 9]) {
+    matrix[index] = 1;
+    rejects(f.bytes());
+    matrix[index] = 0;
+  }
+});
+
+test("R005-03: каждое применение unlit требует материала и объекта", () => {
+  const f = fixture();
+  const material = { extensions: { KHR_materials_unlit: {} } };
+  Object.assign(f.doc, { extensionsUsed: ["KHR_materials_unlit"], materials: [material, material] });
+  assert.equal(analyze(f.bytes()).scene_triangles, 2);
+  for (const value of [null, [], false, 1, ""]) {
+    Object.assign(f.doc, { materials: [{ extensions: { KHR_materials_unlit: value } }, material] });
+    rejects(f.bytes());
+  }
+  Object.assign(f.doc, { materials: [material] });
+  Object.assign(f.doc.nodes[0], material);
+  rejects(f.bytes());
 });

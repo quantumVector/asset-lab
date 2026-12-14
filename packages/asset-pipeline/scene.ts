@@ -19,6 +19,16 @@ function local(n: Document["nodes"][number], i: number) {
       "аффинная матрица без TRS",
       n,
     );
+    // У локального R * S ненулевые столбцы попарно ортогональны при любом знаке масштаба.
+    const axes = [0, 4, 8].map((start) => {
+      const axis = m.slice(start, start + 3);
+      const length = Math.hypot(...axis);
+      return length === 0 ? axis : axis.map((x) => x / length);
+    });
+    for (const [a, b] of [[0, 1], [0, 2], [1, 2]]) {
+      const dot = axes[a].reduce((sum, x, j) => sum + x * axes[b][j], 0);
+      check(Math.abs(dot) <= 1e-6, path + ".matrix", "TRS без сдвига осей", dot);
+    }
     return m;
   }
   const [x, y, z, w] = n.rotation ?? [0, 0, 0, 1];
