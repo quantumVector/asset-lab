@@ -93,6 +93,20 @@ export const recipe = z.looseObject({
   expected_preview: preview,
 });
 
+const counts = z.tuple([positive, positive, positive, positive]);
+
+// Поверхности без свободных рёбер и вершин. У n-угольника n-2 треугольника.
+function surface([v, e, f, t]: number[], objects: number) {
+  const corners = t + 2 * f;
+  const boundary = 2 * e - corners;
+  // Для максимума рёбер оставляем всем остальным деталям по треугольнику.
+  const largest = v - 3 * (objects - 1);
+  return Number.isSafeInteger(corners) && Number.isSafeInteger(2 * e) &&
+    largest >= 3 && f >= objects && t >= f && t <= f * (largest - 2) &&
+    v <= e && e <= largest * (largest - 1) / 2 + 3 * (objects - 1) &&
+    e <= corners && (boundary === 0 || boundary >= 3);
+}
+
 export const sceneStats = z.object({
   scene: text,
   root: text,
@@ -105,7 +119,8 @@ export const sceneStats = z.object({
   triangles: nat,
   xyz_m: vec3,
   bounds: z.tuple([vec3, vec3]),
-});
+}).refine((s) => s.vertices >= 3 * s.objects.length && s.triangles >= s.objects.length &&
+  s.vertices <= 3 * s.triangles, "Невозможные размеры деталей");
 const primitive = z.looseObject({
   material: text.nullable(),
   min_area_m2: z.number().nonnegative().nullable(),
@@ -166,7 +181,7 @@ export const metrics = z
       scene: text,
       vertices: positive,
       object_names: parts,
-      counts: z.array(nat).length(4),
+      counts,
       uv: z.record(text, z.object({
         triangles: nat, degenerate: nat, overlaps: nat, inverted: nat.optional(), within_pairs: nat.optional(),
       }).refine((u) =>
@@ -192,7 +207,7 @@ export const metrics = z
       m.modes.reduce((a, b) => a + b, 0) === m.mesh_primitives &&
       m.primitives.every((p) => p.repeated <= p.degenerate && p.degenerate <= p.T) &&
       m.source.counts[0] === m.source.vertices &&
-      m.source.counts[2] <= m.source.counts[3] &&
+      surface(m.source.counts, m.source.object_names.length) &&
       m.source.counts[3] === m.scene_triangles &&
       (!Object.keys(m.source.uv).length ||
         Object.values(m.source.uv).reduce((sum, u) => sum + u.triangles, 0) === m.source.counts[3]) &&
@@ -255,6 +270,19 @@ export const review = z.strictObject({
   targetBuild: text.optional(),
   webLoadedSha256: sha256.nullable().optional(),
 });
+export type Review = z.infer<typeof review>;
+
+export function reportPath(e: Review) {
+  const url = URL.parse(e.reportUrl);
+  const reports = Object.keys(e.evidence).filter((path) =>
+    /^docs\/reviews\/REVIEW-[^/]+\.md$/.test(path) &&
+    path.endsWith("-" + e.gate.toUpperCase() + ".md") &&
+    url?.protocol === "https:" && !url.search && !url.hash &&
+    url.pathname.endsWith("/blob/" + e.reviewCommit + "/" + path),
+  );
+  return reports.length === 1 ? reports[0] : undefined;
+}
+
 export const journal = z
   .strictObject({
     schemaVersion: z.literal("1"),
@@ -263,7 +291,8 @@ export const journal = z
   })
   .superRefine(({ events }, ctx) => {
     const seen = new Set<string>();
-    const rounds = new Map<string, bigint>();
+    const previous = new Map<string, Review>();
+    const reports = new Set<string>();
     const states = new Map<string, z.infer<typeof submission>>();
     for (const [i, e] of events.entries()) {
       const fail = (message: string) => ctx.addIssue({ code: "custom", path: ["events", i], message });
@@ -297,18 +326,22 @@ export const journal = z
         continue;
       }
       const direction = key + "/" + e.gate;
-      const round = /^R\d+$/.test(e.round) ? BigInt(e.round.slice(1)) : 0n;
-      if (round <= (rounds.get(direction) ?? 0n)) fail("Конфликт или возврат к прежнему раунду");
-      rounds.set(direction, round);
-      const url = URL.parse(e.reportUrl);
-      const reports = Object.keys(e.evidence).filter((path) =>
-        /^docs\/reviews\/REVIEW-[^/]+\.md$/.test(path) &&
-        path.endsWith("-" + e.gate.toUpperCase() + ".md") &&
-        url?.pathname.endsWith("/blob/" + e.reviewCommit + "/" + path),
-      );
-      if (reports.length !== 1) fail("Нет отчёта направления по ссылке на проверку");
-      if (new Set(e.issues.map((issue) => issue.id)).size !== e.issues.length)
-        fail("Повтор замечания");
+      const prior = previous.get(direction);
+      if (prior && (e.round.length < prior.round.length ||
+          (e.round.length === prior.round.length && e.round <= prior.round)))
+        fail("Конфликт или возврат к прежнему раунду");
+      previous.set(direction, e);
+      const path = reportPath(e);
+      if (!path) fail("Нет отчёта направления по ссылке на проверку");
+      else if (reports.has(e.evidence[path])) fail("Повтор заключения");
+      else reports.add(e.evidence[path]);
+      const issues = new Map(e.issues.map((issue) => [issue.id, issue]));
+      if (issues.size !== e.issues.length) fail("Повтор замечания");
+      for (const issue of prior?.issues ?? []) {
+        if (issue.status !== "OPEN" || issue.priority === "P3") continue;
+        if (issues.get(issue.id)?.priority !== issue.priority)
+          fail("Нет решения по открытому замечанию " + issue.id);
+      }
       const criteria = s.criteriaByGate[e.gate];
       if (
         criteria.length !== Object.keys(e.criteria).length ||
@@ -333,8 +366,11 @@ export const journal = z
           : "IN_REVIEW";
       if (gate.options.some((g) => s.status[g] !== e.status[g]) || e.status.Asset !== expected)
         fail("Последний результат");
-      if (e.result === "PASS" && e.issues.some((issue) => issue.status === "OPEN" && issue.priority !== "P3"))
-        fail("Открытое замечание при PASS");
+      for (const issue of e.issues) {
+        if (issue.status !== "OPEN" || issue.priority === "P3") continue;
+        if (e.result === "PASS" || (e.result === "PENDING" && issue.priority !== "P2"))
+          fail("Результат несовместим с открытым замечанием " + issue.id);
+      }
     }
   });
 
@@ -379,6 +415,7 @@ export const blenderReport = z
     build: text,
     input: sha256,
     stats: sceneStats,
+    counts,
     hierarchy: z.record(text, z.object({ parent: text.nullable(), matrix })),
     coverage: z.record(z.string(), z.object({ faces: nat, uv: nat, normals: nat })),
     glb: sha256.optional(),
@@ -386,6 +423,8 @@ export const blenderReport = z
   })
   .refine(
     (r) =>
+      surface(r.counts, r.stats.objects.length) &&
+      r.counts[0] === r.stats.vertices && r.counts[3] === r.stats.triangles &&
       connected(r.stats.root, r.stats.objects, r.hierarchy) &&
       Object.keys(r.coverage).every((name) => !name || r.stats.materials.includes(name)) &&
       Object.values(r.coverage).reduce((total, c) => total + c.faces, 0) === r.stats.triangles &&

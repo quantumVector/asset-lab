@@ -4,6 +4,7 @@ import { readFileSync, readdirSync, lstatSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import {
   journal,
+  reportPath,
   manifest,
   metrics,
   recipe,
@@ -12,6 +13,7 @@ import {
   type Asset,
   type Metrics,
 } from "../asset-schema/index.ts";
+import { verifyVerdict } from "./verdict.ts";
 import { analyze } from "./analyze.ts";
 import { pixels, rgbHash, sha } from "./images.ts";
 
@@ -145,10 +147,17 @@ export function bindings(repo: string, ledger: string, a: Asset, files: Record<s
   };
   revision(first.reviewBase, "HEAD");
   const verified = [];
+  const prior = new Map<string, string>();
   for (const e of events) {
     if (e.type === "GATE_REVIEW") {
       revision(e.reviewedCommit, e.reviewCommit);
       revision(e.reviewCommit, "HEAD");
+      const previous = prior.get(e.gate);
+      if (previous) {
+        assert.notEqual(e.reviewCommit, previous, "Нужна новая ревизия заключения");
+        revision(previous, e.reviewCommit);
+      }
+      prior.set(e.gate, e.reviewCommit);
       git("merge-base", "--is-ancestor", first.reviewBase, e.reviewedCommit);
       const task = git("show", e.reviewedCommit + ":" + first.task).toString();
       assert(task.includes(first.assetSha256) && task.includes(first.glbSha256),
@@ -161,10 +170,11 @@ export function bindings(repo: string, ledger: string, a: Asset, files: Record<s
     }
     for (const [path, expected] of Object.entries(e.evidence)) {
       const commit = e.type === "GATE_REVIEW" && path.startsWith("docs/") ? e.reviewCommit : null;
-      const measured = commit
-        ? sha(git("show", commit + ":" + path))
-        : hash(regular(repo, path));
+      const bytes = commit ? git("show", commit + ":" + path) : readFileSync(regular(repo, path));
+      const measured = sha(bytes);
       assert.equal(measured, expected, "Доказательство " + path);
+      if (e.type === "GATE_REVIEW" && path === reportPath(e))
+        verifyVerdict(e, new TextDecoder("utf-8", { fatal: true }).decode(bytes), measured);
       verified.push({ path, commit, sha256: measured });
     }
   }

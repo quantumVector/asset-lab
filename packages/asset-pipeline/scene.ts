@@ -22,8 +22,12 @@ function local(n: Document["nodes"][number], i: number) {
     // У локального R * S ненулевые столбцы попарно ортогональны при любом знаке масштаба.
     const axes = [0, 4, 8].map((start) => {
       const axis = m.slice(start, start + 3);
-      const length = Math.hypot(...axis);
-      return length === 0 ? axis : axis.map((x) => x / length);
+      // Даже у конечного столбца длина может переполниться или округлиться до MIN_VALUE.
+      const max = Math.max(...axis.map(Math.abs));
+      if (max === 0) return axis;
+      const scaled = axis.map((x) => x / max);
+      const length = Math.hypot(...scaled);
+      return scaled.map((x) => x / length);
     });
     for (const [a, b] of [[0, 1], [0, 2], [1, 2]]) {
       const dot = axes[a].reduce((sum, x, j) => sum + x * axes[b][j], 0);
@@ -36,15 +40,15 @@ function local(n: Document["nodes"][number], i: number) {
   const [a, b, c] = n.scale ?? [1, 1, 1];
   return [
     a * (1 - 2 * y * y - 2 * z * z),
-    a * 2 * (x * y + z * w),
-    a * 2 * (x * z - y * w),
+    a * (2 * (x * y + z * w)),
+    a * (2 * (x * z - y * w)),
     0,
-    b * 2 * (x * y - z * w),
+    b * (2 * (x * y - z * w)),
     b * (1 - 2 * x * x - 2 * z * z),
-    b * 2 * (y * z + x * w),
+    b * (2 * (y * z + x * w)),
     0,
-    c * 2 * (x * z + y * w),
-    c * 2 * (y * z - x * w),
+    c * (2 * (x * z + y * w)),
+    c * (2 * (y * z - x * w)),
     c * (1 - 2 * x * x - 2 * y * y),
     0,
     ...(n.translation ?? [0, 0, 0]),

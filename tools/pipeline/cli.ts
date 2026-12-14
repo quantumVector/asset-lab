@@ -150,6 +150,7 @@ function main() {
       assert.equal(report.stats.scene, info.r.master.scene);
       assert.deepEqual(report.stats.collection, [info.r.master.collection]);
       assert.deepEqual(report.stats.objects, [...info.r.master.parts].sort(), "Состав мастера");
+      assert.deepEqual(report.counts, info.m.source.counts, "V/E/F/T мастера");
       const uv = Object.values(info.m.source.uv).reduce((sum, row) => sum + row.triangles, 0);
       const corners = Object.values(report.coverage).reduce((sum, row) => sum + row.uv, 0);
       assert.equal(corners, 3 * uv, "Покрытие UV исходника");
@@ -165,8 +166,6 @@ function main() {
   add("export", () => {
     source = blender("export");
     assert.equal(source.input, info.m.source.sha256);
-    assert.equal(source.stats.vertices, info.m.source.vertices);
-    assert.equal(source.stats.triangles, info.m.source.counts[3]);
     assert.equal(source.glb, info.r.expected_glb_sha256.baseline);
     assert.equal(source.glb, hash(join(run, "export/model.glb")));
     return source;

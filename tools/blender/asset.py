@@ -38,7 +38,7 @@ def measure(scene, root_name):
             images[image.name] = dict(sha256=hashlib.sha256(image.packed_file.data).hexdigest(),
                                       size=list(image.size), space=image.colorspace_settings.name)
     points, names, hierarchy = [], [], {}
-    triangles = 0
+    edges = polygons = triangles = 0
     coverage = {}
     for obj in objects:
         require(obj.type in {"MESH", "EMPTY"} and not obj.constraints and not obj.modifiers,
@@ -50,6 +50,15 @@ def measure(scene, root_name):
         names.append(obj.name)
         mesh = obj.data
         mesh.calc_loop_triangles()
+        require(mesh.polygons and len(mesh.vertices) >= 3, "Пустая деталь " + obj.name)
+        uses = [0] * len(mesh.edges)
+        for loop in mesh.loops:
+            uses[loop.edge_index] += 1
+        require(all(n in (1, 2) for n in uses), "Смежность рёбер " + obj.name)
+        require(len({loop.vertex_index for loop in mesh.loops}) == len(mesh.vertices),
+                "Изолированная вершина " + obj.name)
+        edges += len(mesh.edges)
+        polygons += len(mesh.polygons)
         triangles += len(mesh.loop_triangles)
         points.extend(obj.matrix_world @ vertex.co for vertex in mesh.vertices)
         uv = mesh.uv_layers.active
@@ -75,7 +84,8 @@ def measure(scene, root_name):
                  objects=sorted(names), images=images, materials=sorted(bpy.data.materials.keys()),
                  pivot_m=list(root.location), vertices=len(points), triangles=triangles,
                  xyz_m=[b-a for a, b in zip(lo, hi)], bounds=[lo, hi])
-    return dict(stats=stats, hierarchy=hierarchy, coverage=coverage)
+    return dict(stats=stats, counts=[len(points), edges, polygons, triangles],
+                hierarchy=hierarchy, coverage=coverage)
 
 
 def export(scene, root, settings, dest):

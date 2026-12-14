@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
 import {
   mkdtempSync,
+  chmodSync,
   mkdirSync,
   renameSync,
   symlinkSync,
@@ -236,30 +237,34 @@ function synthetic(repo: string) {
   git("add", first.task);
   const reviewedCommit = snapshot();
   const report = "docs/reviews/REVIEW-001-TECHNICAL.md";
-  put(join(repo, report), "report");
-  git("add", report);
-  const reviewCommit = snapshot();
-  const review = {
-    ...shared,
-    eventId: "second",
-    type: "GATE_REVIEW",
-    submissionEventId: "first",
-    reviewedCommit,
-    reviewCommit,
-    evidence: { [report]: sha("report") },
-    gate: "Technical",
-    round: "R01",
-    reviewer: "review",
-    result: "PENDING",
-    issues: [],
-    reportUrl: "https://example.org/blob/" + reviewCommit + "/" + report,
-  };
+  type Issue = { id: string; priority: string; status: string; note: string };
+  function publish(round: string, result: string, issues: Issue[] = [], edit = (text: string) => text) {
+    const verdict = {
+      submissionEventId: first.eventId, assetId: first.assetId, assetVersion: first.assetVersion,
+      revision: first.revision, assetSha256: first.assetSha256, glbSha256: glb,
+      reviewedCommit, criteria: first.criteria, gate: "Technical", round, reviewer: "review", result, issues,
+    };
+    const document = edit([
+      "# REVIEW-001", "", `**Technical Quality Gate · ${result}** · ${round}`, "",
+      "```assetlab-review", JSON.stringify(verdict), "```", "",
+    ].join("\n"));
+    put(join(repo, report), document);
+    git("add", report);
+    const reviewCommit = snapshot();
+    return {
+      ...shared, ...verdict, eventId: "review-" + round, type: "GATE_REVIEW", reviewCommit,
+      evidence: { [report]: sha(document) },
+      reportUrl: "https://example.org/blob/" + reviewCommit + "/" + report,
+      status: { ...shared.status, Technical: result, Asset: result === "FAIL" ? "CHANGES_REQUIRED" : "IN_REVIEW" },
+    };
+  }
+  const review = publish("R01", "PENDING");
   put(join(repo, "proof.txt"), "test");
   put(join(repo, "rules.md"), "rules");
   const events = { schemaVersion: "1", pathBase: "repository", events: [first, review] };
   const log = join(repo, "events.json");
   put(log, JSON.stringify(events));
-  return { root, log, events, first, review, a, m, r, bytes };
+  return { root, log, events, first, review, publish, a, m, r, bytes };
 }
 
 test("минимальный независимый комплект и привязки", (t) => {
@@ -416,15 +421,9 @@ test("CLI: сбой, пропуски и неизменность", (t) => {
 });
 
 test("актуальный отказ заменяет ранний положительный результат", (t) => {
-  const { events, first, review } = synthetic(temp(t));
-  const ok = { ...review, result: "PASS", status: { ...review.status, Technical: "PASS" } };
-  const fail = {
-    ...review,
-    eventId: "third",
-    result: "FAIL",
-    round: "R02",
-    status: { ...review.status, Technical: "FAIL", Asset: "CHANGES_REQUIRED" },
-  };
+  const { events, first, publish } = synthetic(temp(t));
+  const ok = publish("R01", "PASS");
+  const fail = publish("R02", "FAIL");
   const parsed = journal.parse({ ...events, events: [first, ok, fail] });
   assert.equal(parsed.events.at(-1)?.status.Technical, "FAIL");
   assert(!journal.safeParse({ ...events, events: [first, ok, { ...fail, status: ok.status }] }).success);
@@ -454,18 +453,15 @@ test("CLI analyze возвращает измерения или INVALID без 
 
 test("R005-01: ревизии, доказательства, конфликт раунда и состояния замечаний", (t) => {
   const repo = temp(t);
-  const { root, log, events, first, review } = synthetic(repo);
+  const { root, log, events, first, publish } = synthetic(repo);
   const { a, files } = inspectBundle(root);
-  const ok = { ...review, result: "PASS", status: { ...review.status, Technical: "PASS" } };
-  const fail = {
-    ...review, eventId: "other", result: "FAIL",
-    status: { ...review.status, Technical: "FAIL", Asset: "CHANGES_REQUIRED" },
-  };
+  const ok = publish("R01", "PASS");
+  const fail = publish("R02", "FAIL");
   function check(...rows: object[]) {
     put(log, JSON.stringify({ ...events, events: [first, ...rows] }));
     return bindings(repo, log, a, files).latest.Technical;
   }
-  assert.equal(check(ok, { ...fail, round: "R02" }), "FAIL");
+  assert.equal(check(ok, fail), "FAIL");
   assert.throws(() => check(fail, ok), /Конфликт/);
   for (const status of ["OPEN", "open", "OPЕN"])
     assert.throws(() => check({ ...ok, issues: [{ id: "1", priority: "P1", status, note: "test" }] }));
@@ -475,10 +471,10 @@ test("R005-01: ревизии, доказательства, конфликт р
     { evidence: local },
     { evidence: { "docs/reviews/REVIEW-001-ARTISTIC.md": sha("report") } },
     { reviewCommit: missing, evidence: local },
-    { reviewCommit: missing, reportUrl: review.reportUrl.replace(review.reviewCommit, missing) },
+    { reviewCommit: missing, reportUrl: ok.reportUrl.replace(ok.reviewCommit, missing) },
     { reviewedCommit: missing },
     { reviewedCommit: first.reviewBase },
-    { reportUrl: review.reportUrl.replace("TECHNICAL", "ARTISTIC") },
+    { reportUrl: ok.reportUrl.replace("TECHNICAL", "ARTISTIC") },
   ])
     assert.throws(() => check({ ...ok, ...change }));
 });
@@ -511,7 +507,7 @@ test("R005-04: дерево Blender должно быть полным и свя
   const hierarchy = { ...root, one: node("tile"), two: node("one") };
   const stats = { ...m.roundtrip.stats, objects: ["one", "two"], triangles: 2, vertices: 6 };
   const report = {
-    stats, hierarchy, blender: "test", build: "test", input: m.sha256,
+    stats, counts: [6, 6, 2, 2], hierarchy, blender: "test", build: "test", input: m.sha256,
     coverage: { "": { faces: 2, normals: 6, uv: 0 } },
   };
   blenderReport.parse(report);
@@ -524,6 +520,12 @@ test("R005-04: дерево Blender должно быть полным и свя
     { hierarchy: { ...hierarchy, extra: node("tile") } },
     { hierarchy: { ...root, one: node("tile") } },
     { coverage: {} },
+    { counts: undefined },
+    { counts: [6, 7, 2, 2] },
+    { counts: [6, 6, 0, 2] },
+    { counts: [6, 6, 2, 3] },
+    { stats: { ...stats, vertices: 1 }, counts: [1, 6, 2, 2] },
+    { stats: { ...stats, vertices: 5 }, counts: [5, 6, 2, 2] },
   ]) assert(!blenderReport.safeParse({ ...report, ...bad }).success);
 });
 
@@ -561,4 +563,135 @@ test("R005-05: вся команда, независимый хеш и полн�
   put(join(root, log), "");
   assert.throws(() => verify({ ...original, outputs: { ...outputs, [log]: sha("") } }), /SHA-256/);
   assert.throws(() => verify(original), /render-source/);
+});
+
+test("R005-01: подтверждённый Git-отчёт определяет раунд, результат и закрытие", (t) => {
+  const repo = temp(t);
+  const { root, log, events, first, review, publish } = synthetic(repo);
+  const { a, files } = inspectBundle(root);
+  function check(...rows: object[]) {
+    put(log, JSON.stringify({ ...events, events: [first, ...rows] }));
+    return bindings(repo, log, a, files).latest.Technical;
+  }
+  const promoted = { ...review, result: "PASS", status: { ...review.status, Technical: "PASS" } };
+  assert.throws(() => check(promoted), /Заголовок/);
+  assert.throws(() => check({ ...review, round: "R02" }), /Заголовок/);
+  assert.throws(() => check(review, { ...promoted, eventId: "third", round: "R02" }), /Повтор заключения/);
+  assert.throws(() => check({ ...review, reviewer: "other" }), /Содержание/);
+  assert.throws(() => check(publish("R02", "PASS", [], (s) => s.replace("PASS", "PENDING"))), /Заголовок/);
+  assert.throws(() => check(publish("R02", "PASS", [], (s) => s.split("```")[0])), /assetlab-review/);
+  assert.throws(() => check(publish("R02", "PASS", [], (s) => s + s)), /одно заключение/);
+  assert.throws(() => check(publish("R02", "PASS", [], (s) => s.replace('"PASS"', '"FAIL"'))), /Содержание/);
+
+  const open = { id: "S-1", priority: "P1", status: "OPEN", note: "Неверный размер" };
+  const closed = { ...open, status: "CLOSED", note: "Повторное измерение подтверждает 1 м" };
+  const failed = publish("R02", "FAIL", [open]);
+  const repeated = publish("R03", "FAIL", [open]);
+  const passed = publish("R04", "PASS", [closed]);
+  assert.equal(check(review, failed, repeated), "FAIL");
+  assert.throws(() => check(review, { ...failed, issues: [] }), /Содержание/);
+  assert.throws(() => check(review, { ...failed, issues: [{ ...open, priority: "P2" }] }), /Содержание/);
+  assert.equal(check(review, failed, repeated, passed), "PASS");
+  assert.throws(() => check(failed, { ...passed, issues: [] }), /Нет решения/);
+  assert.throws(() => check(failed, { ...passed, issues: [{ ...closed, priority: "P3" }] }), /Нет решения/);
+  assert.throws(() => check(failed, { ...repeated, issues: [closed] }), /Содержание/);
+  assert.throws(() => check(failed, { ...passed, issues: [{ ...closed, note: "Иной довод" }] }), /Содержание/);
+  const unproven = publish("R05", "PASS");
+  assert.throws(() => check(failed, unproven), /Нет решения/);
+  assert.throws(() => check(failed, { ...unproven, issues: [closed] }), /Содержание/);
+});
+
+test("R005-01: P0/P1 требуют FAIL, P2 допускает ожидание, P3 допускает PASS", (t) => {
+  const { events, first, review } = synthetic(temp(t));
+  for (const priority of ["P0", "P1", "P2", "P3"]) {
+    const issues = [{ id: "X", priority, status: "OPEN", note: "Основание" }];
+    for (const result of ["PENDING", "PASS", "FAIL"]) {
+      const status = { ...review.status, Technical: result, Asset: result === "FAIL" ? "CHANGES_REQUIRED" : "IN_REVIEW" };
+      const e = { ...review, status, result, issues };
+      assert.equal(journal.safeParse({ ...events, events: [first, e] }).success,
+        result === "FAIL" || priority === "P3" || (priority === "P2" && result === "PENDING"));
+    }
+  }
+});
+
+test("R005-04: поверхности с границей, замкнутые детали и невозможные V/E/F/T", (t) => {
+  const { m } = synthetic(temp(t));
+  function valid(counts: number[], parts = 1) {
+    const [vertices, , , triangles] = counts;
+    const object_names = Array.from({ length: parts }, (_, i) => "part" + i);
+    return metrics.safeParse({
+      ...m, source: { ...m.source, vertices, counts, object_names },
+      scene_triangles: triangles,
+      roundtrip: { ...m.roundtrip, stats: { ...m.roundtrip.stats, vertices, triangles } },
+    }).success;
+  }
+  assert(valid([3, 3, 1, 1]));
+  assert(valid([4, 4, 1, 2]));
+  assert(valid([4, 5, 2, 2]));
+  assert(valid([4, 6, 4, 4]));
+  assert(valid([48, 72, 30, 84], 3));
+  for (const counts of [
+    [48, 72, 0, 84], [1, 72, 30, 84], [48, 0, 30, 84], [48, 71, 30, 84],
+    [48, 73, 30, 84], [48, 145, 30, 84], [48, 72, 30, 29], [4, 4, 1, 3],
+    [3, 4, 2, 2], [6, 5, 2, 2], [0, 0, 0, 0],
+  ]) assert(!valid(counts), String(counts));
+  assert(!valid([6, 6, 1, 4], 2));
+  assert(!valid([5, 6, 2, 2], 2));
+});
+
+test("R005-04: CLI сверяет измеренные E и F независимо от согласованных агрегатов", (t) => {
+  const repo = temp(t);
+  const { root, first, events, a, r, m } = synthetic(repo);
+  // Полоса из четырёх треугольников. Измерение мастера подаём через тот же файл, что и Blender.
+  const strip = fixture(true, 6, 5);
+  Object.assign(strip.doc.nodes[0], { name: "tile" });
+  const bytes = strip.bytes(), glb = sha(bytes);
+  const stats = { ...m.roundtrip.stats, vertices: 6, triangles: 4, collection: ["tiles"] };
+  const matrix = [0, 1, 2, 3].map((i) => [0, 1, 2, 3].map((j) => Number(i === j)));
+  const report = {
+    blender: "test", build: "1", input: m.source.sha256, glb, stats, counts: [6, 9, 4, 4],
+    hierarchy: { tile: { parent: null, matrix }, plane: { parent: "tile", matrix } },
+    coverage: { "": { faces: 4, normals: 12, uv: 0 } },
+  };
+  blenderReport.parse(report);
+  const app = join(repo, "blender-test");
+  put(app, [
+    "#!/bin/sh", "set -eu", 'for dest do :; done', 'mkdir "$dest"',
+    'cp "$FIXTURE/stats.json" "$dest/stats.json"', 'cp "$FIXTURE/model.glb" "$dest/model.glb"', "",
+  ].join("\n"));
+  chmodSync(app, 0o700);
+  put(join(repo, "stats.json"), JSON.stringify(report));
+  put(join(repo, "model.glb"), bytes);
+  function replace(path: string, data: Buffer) {
+    put(join(root, path), data);
+    a.files[path] = { sha256: sha(data), bytes: data.length };
+  }
+  replace(a.paths.glb, bytes);
+  replace(a.paths.recipe, Buffer.from(JSON.stringify({
+    ...r, tools: { blender: "test 1" }, expected_glb_sha256: { baseline: glb, final: glb },
+  })));
+  for (const counts of [[6, 10, 4, 4], [6, 9, 3, 4], [7, 9, 4, 4]]) {
+    const changed = {
+      ...m, sha256: glb, bytes: bytes.length, json_bytes: bytes.length - 108,
+      unique_triangles: 4, scene_triangles: 4, positions: 6, modes: [0, 0, 0, 0, 0, 1, 0], accessors: 2,
+      bounds: [[0, 0, 0], [1, 1, 1]], dimensions: [1, 1, 1],
+      primitives: [{ ...m.primitives[0], mode: 5, N: 6, T: 4, POSITION: 6, indexed: true }],
+      source: { ...m.source, counts, vertices: counts[0] },
+      roundtrip: { ...m.roundtrip, glb, stats }, geometry: { glb }, surfaces: { glb },
+    };
+    metrics.parse(changed);
+    replace(a.paths.metrics, Buffer.from(JSON.stringify(changed)));
+    const asset = JSON.stringify(a), assetSha256 = sha(asset);
+    put(join(root, "asset.json"), asset);
+    put(join(repo, "catalog/acceptance.json"), JSON.stringify({
+      ...events, events: [{ ...first, assetSha256, glbSha256: glb }],
+    }));
+    const run = spawnSync(process.execPath, [resolve("tools/pipeline/cli.ts"), "run", root, "--trust", assetSha256],
+      { cwd: repo, encoding: "utf8", env: { ...process.env, BLENDER: app, FIXTURE: repo } });
+    const summary = JSON.parse(run.stdout);
+    assert.equal(run.status, 1);
+    assert.deepEqual(summary.errors, ["export"]);
+    const detail = JSON.parse(readFileSync(join(repo, summary.report), "utf8"));
+    assert.match(detail.rows.find((row: { id: string }) => row.id === "export").message, /V\/E\/F\/T мастера/);
+  }
 });

@@ -317,3 +317,34 @@ test("R005-03: каждое применение unlit требует матер
   Object.assign(f.doc.nodes[0], material);
   rejects(f.bytes());
 });
+
+test("R005-03: коллинеарность и допуск при экстремальных масштабах", () => {
+  const f = fixture();
+  const matrix = (a: number[], b: number[], c = [0, 0, 1]) => {
+    Object.assign(f.doc.nodes[0], { matrix: [...a, 0, ...b, 0, ...c, 0, 0, 0, 0, 1] });
+    return f.bytes();
+  };
+  for (const n of [Number.MIN_VALUE, 1e-200, 1, 1e300, 1.4e308, Number.MAX_VALUE]) {
+    rejects(matrix([n, n, 0], [-1, -1, 0]));
+    rejects(matrix([0, 0, 0], [n, 0, n], [1, 0, 1]));
+    rejects(matrix([n, n, 0], [-1 + 2.01e-6, 1, 0]));
+    assert.equal(analyze(matrix([n, n, 0], [-1 + 1.99e-6, 1, 0])).scene_triangles, 2);
+    assert.equal(analyze(matrix([-n, 0, 0], [0, n, 0], [0, 0, 0])).scene_triangles, 2);
+  }
+  assert.equal(analyze(matrix([0, 0, 0], [0, 0, 0], [0, 0, 0])).scene_triangles, 2);
+  rejects(matrix([Number.MAX_VALUE, 0, 0], [1.001e-6, 1, 0]));
+  assert.equal(analyze(matrix([Number.MIN_VALUE, 0, 0], [1e-6, 1, 0])).scene_triangles, 2);
+});
+
+test("R005-03: произведение корректных TRS не обязано иметь ортогональные оси", () => {
+  const f = fixture();
+  Object.assign(f.doc.nodes[0], { scale: [Number.MAX_VALUE, 1, 1] });
+  assert.equal(analyze(f.bytes()).bounds?.[1][0], Number.MAX_VALUE);
+  Object.assign(f.doc, { nodes: [
+    { scale: [2, 3, 4], children: [1] },
+    { mesh: 0, rotation: [0, 0, Math.sin(Math.PI / 8), Math.cos(Math.PI / 8)] },
+  ] });
+  const { scene_triangles, bounds } = analyze(f.bytes());
+  assert.equal(scene_triangles, 2);
+  assert(bounds && Math.abs(bounds[1][1] - 3 * Math.SQRT2) < 1e-12);
+});
