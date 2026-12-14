@@ -1,0 +1,21 @@
+{
+  "name": "asset-lab",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.10.1",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "check": "tsc --noEmit",
+    "test": "node --test tests/*.test.ts",
+    "pipeline": "node tools/pipeline/cli.ts"
+  },
+  "dependencies": {
+    "pngjs": "7.0.0",
+    "zod": "4.3.6"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "@types/pngjs": "6.0.5",
+    "typescript": "5.9.3"
+  }
+}

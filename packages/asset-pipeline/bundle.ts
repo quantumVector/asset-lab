@@ -1,0 +1,222 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { readFileSync, readdirSync, lstatSync } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
+import {
+  journal,
+  manifest,
+  metrics,
+  recipe,
+  relativePath,
+  type Asset,
+  type Metrics,
+} from "../asset-schema/index.ts";
+import { analyze } from "./analyze.ts";
+import { pixels, rgbHash, sha } from "./images.ts";
+
+export function json(path: string) {
+  return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(readFileSync(path)));
+}
+export function hash(path: string) {
+  return sha(readFileSync(path));
+}
+
+export function regular(root: string, name: string) {
+  let path = root;
+  for (const part of relativePath.parse(name).split("/")) {
+    path = join(path, part);
+    assert(!lstatSync(path).isSymbolicLink(), "Ссылка " + path);
+  }
+  assert(lstatSync(path).isFile(), "Не файл " + name);
+  return path;
+}
+
+export function inventory(root: string, allowEmpty = false) {
+  assert(lstatSync(root).isDirectory(), "Не каталог " + root);
+  const files: Record<string, string> = Object.create(null);
+  function scan(dir: string) {
+    const entries = readdirSync(join(root, dir), { withFileTypes: true });
+    if (!allowEmpty) assert(entries.length, "Пустой каталог " + dir);
+    for (const entry of entries) {
+      const name = dir + entry.name;
+      if (entry.isDirectory()) scan(name + "/");
+      else {
+        assert(entry.isFile(), "Ссылка или специальный файл " + name);
+        files[name] = hash(join(root, name));
+      }
+    }
+  }
+  scan("");
+  return { ...files };
+}
+
+export function sameFiles(actual: Record<string, string>, expected: Record<string, string>) {
+  for (const [key, value] of Object.entries(expected)) {
+    assert(Object.hasOwn(actual, key), "Отсутствует " + key);
+    assert.equal(actual[key], value, "SHA-256 " + key);
+  }
+  for (const key of Object.keys(actual)) assert(Object.hasOwn(expected, key), "Лишний файл " + key);
+}
+
+export function inspectBundle(root: string, checkName = true) {
+  assert(lstatSync(root).isDirectory(), "Не каталог " + root);
+  const a = manifest.parse(json(regular(root, "asset.json")));
+  for (const path of Object.keys(a.files)) {
+    try {
+      regular(root, path);
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === "ENOENT") throw new Error("Отсутствует " + path);
+      throw e;
+    }
+  }
+  const files = inventory(root);
+  if (checkName) {
+    assert.equal(basename(root), a.version);
+    assert.equal(basename(dirname(root)), a.id);
+    for (const [folder, name] of [
+      [dirname(root), a.version],
+      [dirname(dirname(root)), a.id],
+    ]) {
+      assert.deepEqual(
+        readdirSync(folder).filter((entry) => entry.toLowerCase() === name),
+        [name],
+        "Регистр " + name,
+      );
+    }
+  }
+  const expected: Record<string, string> = { "asset.json": files["asset.json"] };
+  for (const [path, row] of Object.entries(a.files)) {
+    expected[path] = row.sha256;
+    assert(Object.hasOwn(files, path), "Отсутствует " + path);
+    assert.equal(lstatSync(join(root, path)).size, row.bytes, "Байты " + path);
+  }
+  sameFiles(files, expected);
+  const r = recipe.parse(json(join(root, a.paths.recipe)));
+  const m = metrics.parse(json(join(root, a.paths.metrics)));
+  for (const key of ["id", "version", "revision"] as const) {
+    assert.equal(a[key], r[key], key);
+    assert.equal(a[key], m[key], key);
+  }
+  assert.equal("source/" + r.master.path, a.paths.source);
+  assert.equal(files[a.paths.source], r.master.sha256);
+  assert.equal(m.source.sha256, r.master.sha256);
+  assert.equal(m.source.scene, r.master.scene);
+  assert.equal(m.root, r.master.root);
+  assert.deepEqual(m.source.object_names, r.master.parts);
+  const sources = Object.fromEntries(
+    Object.entries(files)
+      .filter(([p]) => p.startsWith("source/") && p !== a.paths.recipe)
+      .map(([p, h]) => [p.slice(7), h]),
+  );
+  sameFiles(sources, r.source_sha256);
+  assert.equal(m.sha256, files[a.paths.glb]);
+  assert.equal(m.bytes, a.files[a.paths.glb].bytes);
+  assert.equal(m.sha256, r.expected_glb_sha256.final);
+  assert.equal(m.scene, r.glTF_scene);
+  assert.deepEqual(m.roundtrip.settings, r.reimport);
+  const { width, height, data } = pixels(readFileSync(join(root, a.paths.preview)), a.paths.preview);
+  assert.deepEqual({ width, height, rgb8_sha256: rgbHash(data) }, m.preview);
+  assert.deepEqual(m.preview, r.expected_preview);
+  return { a, r, m, files };
+}
+
+export function bindings(repo: string, ledger: string, a: Asset, files: Record<string, string>) {
+  assert(lstatSync(ledger).isFile(), "Журнал");
+  const events = journal
+    .parse(json(ledger))
+    .events.filter((e) => e.assetId === a.id && e.assetVersion === a.version);
+  const first = events[0];
+  assert(first?.type === "FIRST_SUBMISSION", "Нет регистрации");
+  assert.equal(first.assetSha256, files["asset.json"], "Манифест в журнале");
+  assert.equal(first.glbSha256, files[a.paths.glb], "GLB в журнале");
+  assert.equal(first.revision, a.revision);
+  const verified = [];
+  for (const e of events) {
+    for (const [path, expected] of Object.entries(e.criteria))
+      assert.equal(hash(regular(repo, path)), expected, "Критерий " + path);
+    for (const [path, expected] of Object.entries(e.evidence)) {
+      const commit = e.type === "GATE_REVIEW" && path.startsWith("docs/") ? e.reviewCommit : null;
+      const measured = commit
+        ? sha(execFileSync("git", ["show", commit + ":" + path], { cwd: resolve(repo) }))
+        : hash(regular(repo, path));
+      assert.equal(measured, expected, "Доказательство " + path);
+      verified.push({ path, commit, sha256: measured });
+    }
+  }
+  return {
+    event: first.eventId,
+    latest: events.at(-1)!.status,
+    verified,
+    criteria: first.criteria,
+    evidence: first.evidence,
+  };
+}
+
+export function verifyMetrics(bytes: Buffer, m: Metrics) {
+  const a = analyze(bytes, m.scene);
+  for (const key of [
+    "sha256",
+    "bytes",
+    "json_bytes",
+    "bin_bytes",
+    "geometry_bytes",
+    "png_bytes",
+    "pad_bytes",
+    "scene",
+    "root",
+    "nodes",
+    "mesh_nodes",
+    "positions",
+    "unique_meshes",
+    "mesh_primitives",
+    "unique_triangles",
+    "scene_triangles",
+    "all_visible_one_pass",
+    "measured_draw_calls",
+    "axes",
+    "bounds",
+    "dimensions",
+    "modes",
+    "accessors",
+    "bufferViews",
+    "extensions",
+    "materials",
+    "textures",
+    "samplers",
+    "texels",
+    "mip_texels",
+    "estimate_bytes",
+  ] as const)
+    assert.deepEqual(a[key], m[key], "Метрика " + key);
+  assert.equal(a.images.length, Object.keys(m.images).length);
+  assert.equal(new Set(a.images.map((im) => im.name)).size, a.images.length, "Повтор имени изображения");
+  for (const im of a.images) {
+    assert(im.name && Object.hasOwn(m.images, im.name), "Имя изображения");
+    const original = m.images[im.name];
+    for (const k of ["sha256", "rgb8_sha256", "size", "bytes"] as const)
+      assert.deepEqual(im[k], original[k], im.name + "." + k);
+  }
+  for (const [i, p] of a.primitives.entries()) {
+    assert(!p.degenerate && !p.repeated, "Вырожденный треугольник " + i);
+    for (const k of [
+      "mesh",
+      "primitive",
+      "material",
+      "mode",
+      "N",
+      "T",
+      "POSITION",
+      "indexed",
+      "repeated",
+      "degenerate",
+    ] as const)
+      assert.equal(p[k], m.primitives[i][k], "Примитив " + i + "." + k);
+    for (const k of ["min_area_m2", "min_uv_area", "min_normal_dot"] as const) {
+      const v = m.primitives[i][k];
+      if (p[k] === null) assert(v == null, k);
+      else
+        assert(typeof v === "number" && Math.abs(p[k] - v) <= 1e-12 && p[k] > 0, "Качество " + i + "." + k);
+    }
+  }
+  return a;
+}

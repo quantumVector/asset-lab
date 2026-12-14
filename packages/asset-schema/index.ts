@@ -1,0 +1,345 @@
+import { z } from "zod";
+
+const text = z.string().trim().min(1);
+const nat = z.int().nonnegative();
+const positive = z.int().positive();
+const vec3 = z.tuple([z.number(), z.number(), z.number()]);
+const size = z.tuple([positive, positive]);
+const commit = z.string().regex(/^[a-f0-9]{40}$/);
+export const sha256 = z.string().regex(/^[a-f0-9]{64}$/);
+export const id = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+export const version = z.string().regex(/^v(?!000$)\d{3}$/);
+export const relativePath = z
+  .string()
+  .refine(
+    (path) => path.split("/").every((s) => /^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$/.test(s) && !s.endsWith(".")),
+    "Ожидается относительный путь без пустых, скрытых и родительских компонентов",
+  );
+const hashes = z.record(relativePath, sha256);
+const identity = { id, version, revision: text };
+const paths = z.strictObject({
+  source: relativePath,
+  recipe: relativePath,
+  glb: relativePath,
+  preview: relativePath,
+  metrics: relativePath,
+});
+
+export const manifest = z
+  .strictObject({
+    schemaVersion: z.literal("1"),
+    ...identity,
+    title: text,
+    description: text,
+    category: text,
+    purpose: text,
+    style: text,
+    author: text,
+    attribution: text,
+    units: z.literal("m"),
+    pivot: z.strictObject({ origin: vec3, purpose: text, blender: text, glTF: text }),
+    license: text.nullable(),
+    rights: z.strictObject({ status: text, distribution: z.boolean(), scope: text }),
+    provenance: z.object({
+      origin: text,
+      model: text,
+      textures: text,
+      preview: text,
+      external_resources: z.array(z.object({ author: text, source: text, license: text, permissions: text })),
+    }),
+    paths,
+    files: z.record(relativePath, z.strictObject({ sha256, bytes: positive })),
+  })
+  .refine((a) => a.license !== null || !a.rights.distribution, "Нет лицензии")
+  .refine(
+    (a) =>
+      a.paths.source === `source/${a.id}.blend` &&
+      a.paths.recipe === "source/recipe.json" &&
+      a.paths.glb === `exports/${a.id}.glb` &&
+      a.paths.preview === `previews/${a.id}.png` &&
+      a.paths.metrics === "reports/metrics.json" &&
+      Object.values(a.paths).every((p) => Object.hasOwn(a.files, p)) &&
+      !Object.hasOwn(a.files, "asset.json") &&
+      new Set(Object.keys(a.files).map((p) => p.toLowerCase())).size === Object.keys(a.files).length,
+    "Пути комплекта",
+  );
+
+const preview = z.object({ width: positive, height: positive, rgb8_sha256: sha256 });
+const settings = z.record(text, z.union([z.boolean(), z.number(), text]));
+export const recipe = z.looseObject({
+  schema: z.literal("1"),
+  ...identity,
+  task: text,
+  author: text,
+  date: z.iso.date(),
+  git_base: commit,
+  source_sha256: hashes,
+  tools: z.looseObject({ blender: text }),
+  master: z.object({
+    path: relativePath,
+    sha256,
+    scene: text,
+    root: text,
+    collection: text,
+    parts: z.array(text).min(1),
+  }),
+  glTF_scene: nat,
+  export: settings,
+  reimport: settings,
+  manual_steps: z.array(text),
+  render: z.looseObject({ resolution: size, samples: positive, seed: nat, engine: text }),
+  expected_glb_sha256: z.record(id, sha256).refine((d) => !!d.baseline && !!d.final),
+  expected_preview: preview,
+});
+
+export const sceneStats = z.object({
+  scene: text,
+  root: text,
+  objects: z.array(text),
+  materials: z.array(text),
+  collection: z.array(text),
+  images: z.record(text, z.object({ sha256, size, space: text })),
+  pivot_m: vec3,
+  vertices: positive,
+  triangles: nat,
+  xyz_m: vec3,
+  bounds: z.tuple([vec3, vec3]),
+});
+const primitive = z.looseObject({
+  material: text.nullable(),
+  min_area_m2: z.number().nonnegative().nullable(),
+  min_normal_dot: z.number().nullable().optional(),
+  min_uv_area: z.number().nullable().optional(),
+  mesh: nat,
+  primitive: nat,
+  mode: nat.max(6),
+  N: positive,
+  T: nat,
+  POSITION: positive,
+  indexed: z.boolean(),
+  repeated: nat,
+  degenerate: nat,
+});
+export const metrics = z
+  .looseObject({
+    ...identity,
+    tool: text,
+    result: z.literal("VALID_LOCAL_PROFILE"),
+    sha256,
+    bytes: positive,
+    json_bytes: positive,
+    bin_bytes: nat,
+    geometry_bytes: nat,
+    png_bytes: nat,
+    pad_bytes: nat,
+    samplers: z.array(z.record(text, z.unknown())),
+    texels: nat,
+    mip_texels: nat,
+    estimate_bytes: z.object({ RGB8: nat, RGBA8: nat, RGB8_mips: nat, RGBA8_mips: nat }),
+    scene: nat,
+    root: text,
+    nodes: positive,
+    mesh_nodes: positive,
+    positions: positive,
+    unique_meshes: positive,
+    mesh_primitives: positive,
+    unique_triangles: nat,
+    scene_triangles: nat,
+    all_visible_one_pass: nat,
+    measured_draw_calls: z.null(),
+    axes: z.literal("glTF XYZ, m"),
+    bounds: z.tuple([vec3, vec3]),
+    dimensions: vec3,
+    modes: z.array(nat).length(7),
+    accessors: positive,
+    bufferViews: positive,
+    extensions: z.array(text),
+    materials: z.array(z.looseObject({ name: text })),
+    textures: nat,
+    images: z.record(
+      text,
+      z.looseObject({ bytes: positive, sha256, size, space: text, rgb8_sha256: sha256 }),
+    ),
+    source: z.object({
+      sha256,
+      scene: text,
+      vertices: positive,
+      object_names: z.array(text),
+      counts: z.array(nat).length(4),
+      uv: z.record(text, z.object({ triangles: nat, degenerate: nat, overlaps: nat })),
+    }),
+    primitives: z.array(primitive),
+    preview,
+    roundtrip: z.object({ glb: sha256, settings, stats: sceneStats }),
+    geometry: z.looseObject({ glb: sha256 }),
+    surfaces: z.looseObject({ glb: sha256 }),
+  })
+  .refine(
+    (m) =>
+      [m.geometry, m.roundtrip, m.surfaces].every((x) => x.glb === m.sha256) &&
+      m.json_bytes + m.bin_bytes + 28 === m.bytes &&
+      m.geometry_bytes + m.png_bytes + m.pad_bytes === m.bin_bytes &&
+      m.primitives.length === m.mesh_primitives &&
+      m.primitives.reduce((n, p) => n + p.T, 0) === m.unique_triangles &&
+      m.modes.reduce((a, b) => a + b, 0) === m.mesh_primitives &&
+      m.source.counts[0] === m.source.vertices &&
+      m.roundtrip.stats.triangles === m.scene_triangles,
+    "Несогласованные метрики",
+  );
+
+const result = z.enum(["PENDING", "FAIL", "PASS"]);
+const gate = z.enum(["Technical", "Artistic", "Web"]);
+const event = {
+  eventId: text,
+  date: z.iso.date(),
+  author: text,
+  assetId: id,
+  assetVersion: version,
+  revision: text,
+  assetSha256: sha256,
+  glbSha256: sha256,
+  evidence: hashes.refine((x) => Object.keys(x).length > 0),
+  criteria: hashes,
+  status: z.strictObject({
+    Technical: result,
+    Artistic: result,
+    Web: result,
+    Asset: z.enum(["IN_REVIEW", "CHANGES_REQUIRED", "AWAITING_WEB", "READY_FOR_APPROVAL"]),
+  }),
+};
+export const submission = z.strictObject({
+  ...event,
+  type: z.literal("FIRST_SUBMISSION"),
+  reviewBase: commit,
+  manifest: relativePath,
+  glb: relativePath,
+  task: relativePath,
+  criteriaByGate: z.record(gate, z.array(relativePath).min(1)),
+  targetBuild: text.nullable(),
+  webLoadedSha256: z.null(),
+  verdicts: z.array(z.never()),
+  userApproval: z.null(),
+  distributionAuthorized: z.literal(false),
+  immutable: z.literal(true),
+});
+export const review = z.strictObject({
+  ...event,
+  type: z.literal("GATE_REVIEW"),
+  submissionEventId: text,
+  reviewedCommit: commit,
+  reviewCommit: commit,
+  gate,
+  round: z.string().regex(/^R\d{2,}$/),
+  reviewer: text,
+  result,
+  issues: z.array(
+    z.object({ id: text, priority: z.enum(["P0", "P1", "P2", "P3"]), status: text, note: text }),
+  ),
+  reportUrl: z.url(),
+  targetBuild: text.optional(),
+  webLoadedSha256: sha256.nullable().optional(),
+});
+export const journal = z
+  .strictObject({
+    schemaVersion: z.literal("1"),
+    pathBase: z.literal("repository"),
+    events: z.array(z.discriminatedUnion("type", [submission, review])).min(1),
+  })
+  .superRefine(({ events }, ctx) => {
+    const seen = new Set<string>();
+    const states = new Map<string, z.infer<typeof submission>>();
+    for (const [i, e] of events.entries()) {
+      const fail = (message: string) => ctx.addIssue({ code: "custom", path: ["events", i], message });
+      if (seen.has(e.eventId) || (i && events[i - 1].date > e.date)) fail("ID или дата события");
+      seen.add(e.eventId);
+      const key = `${e.assetId}/${e.assetVersion}`;
+      if (e.type === "FIRST_SUBMISSION") {
+        if (
+          states.has(key) ||
+          e.status.Asset !== "IN_REVIEW" ||
+          e.manifest !== `catalog/${key}/asset.json` ||
+          e.glb !== `catalog/${key}/exports/${e.assetId}.glb` ||
+          gate.options.some(
+            (g) => e.status[g] !== "PENDING" || e.criteriaByGate[g].some((p) => !e.criteria[p]),
+          )
+        )
+          fail("Регистрация");
+        states.set(key, structuredClone(e));
+        continue;
+      }
+      const s = states.get(key);
+      if (
+        !s ||
+        s.eventId !== e.submissionEventId ||
+        s.assetSha256 !== e.assetSha256 ||
+        s.glbSha256 !== e.glbSha256 ||
+        s.revision !== e.revision
+      ) {
+        fail("Ссылка на передачу");
+        continue;
+      }
+      const criteria = s.criteriaByGate[e.gate];
+      if (
+        criteria.length !== Object.keys(e.criteria).length ||
+        criteria.some((p) => e.criteria[p] !== s.criteria[p])
+      )
+        fail("Критерии");
+      if (
+        e.gate === "Web" &&
+        (!e.targetBuild ||
+          e.targetBuild !== s.targetBuild ||
+          e.webLoadedSha256 === undefined ||
+          (e.webLoadedSha256 !== e.glbSha256 && e.result !== "FAIL"))
+      )
+        fail("Сборка или загруженный GLB");
+      s.status[e.gate] = e.result;
+      const expected = gate.options.some((g) => s.status[g] === "FAIL")
+        ? "CHANGES_REQUIRED"
+        : s.status.Technical === "PASS" && s.status.Artistic === "PASS"
+          ? s.status.Web === "PASS"
+            ? "READY_FOR_APPROVAL"
+            : "AWAITING_WEB"
+          : "IN_REVIEW";
+      if (gate.options.some((g) => s.status[g] !== e.status[g]) || e.status.Asset !== expected)
+        fail("Последний результат");
+      if (e.result === "PASS" && e.issues.some((issue) => issue.status === "OPEN" && issue.priority !== "P3"))
+        fail("Открытое замечание при PASS");
+    }
+  });
+
+export type Asset = z.infer<typeof manifest>;
+export type Recipe = z.infer<typeof recipe>;
+export type Metrics = z.infer<typeof metrics>;
+export type Journal = z.infer<typeof journal>;
+
+const matrix = z.array(z.array(z.number()).length(4)).length(4);
+const view = z.object({
+  matrix,
+  scale: z.number().positive(),
+  light: vec3,
+  energy: z.number(),
+  world: vec3,
+  resolution: size,
+});
+export const blenderReport = z
+  .object({
+    blender: text,
+    build: text,
+    input: sha256,
+    stats: sceneStats,
+    hierarchy: z.record(text, z.object({ parent: text.nullable(), matrix })),
+    coverage: z.record(z.string(), z.object({ faces: nat, uv: nat, normals: nat })),
+    glb: sha256.optional(),
+    views: z.strictObject({ front: view, back: view }).optional(),
+  })
+  .refine(
+    (r) =>
+      Object.hasOwn(r.hierarchy, r.stats.root) &&
+      r.hierarchy[r.stats.root].parent === null &&
+      r.stats.objects.every((name) => Object.hasOwn(r.hierarchy, name)) &&
+      Object.values(r.coverage).reduce((total, c) => total + c.faces, 0) === r.stats.triangles &&
+      Object.values(r.coverage).every(
+        (c) => c.normals === 3 * c.faces && (c.uv === 0 || c.uv === 3 * c.faces),
+      ),
+    "Неполные измерения сцены",
+  );
