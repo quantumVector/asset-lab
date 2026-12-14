@@ -8,9 +8,10 @@
 | INFRA-002 | Production Pipeline Test | APPROVED | Локальный цикл производства и повторного импорта, 17/17 PASS |
 | TASK-001 | Project Foundation | APPROVED | Структура и документация с обоими исправлениями. [Решение пользователя](tasks/TASK-001.md#approval-001) по итогам [REVIEW-001-R3](reviews/REVIEW-001-R3.md) |
 | TASK-002 | Art Direction and Art Bible | APPROVED | Художественное руководство и бриф «Семенная почта». [APPROVAL-002](tasks/TASK-002.md#approval-002) по итогам [REVIEW-002](reviews/REVIEW-002.md) |
-| TASK-003 | First Stylized Wooden Crate | Производство завершено | [«Семенная почта» D1.2](tasks/TASK-003.md#передача-d12) передана локально как `wooden-crate-a/v001` с исходником, экспортом, превью и измерениями |
-| TASK-004 | Independent Asset Review | Ревью завершено, решение пользователя ожидается | [R01](tasks/TASK-004.md#передача-orchestrator) подтвердил 26/26 критериев D. Artistic PASS, Technical PENDING (R004-T01), Web PENDING. Ассет `IN_REVIEW` |
-| TASK-005 | Reusable Asset Production Pipeline | PLANNED | Повторяемый экспорт, схема записи, измерения и сравнение вариантов оптимизации. [Единый набор автопроверок, независимые контрольные тесты и измерение эффективности](#ожидаемые-результаты-task-005) |
+| TASK-003 | First Stylized Wooden Crate | APPROVED | [APPROVAL-003](tasks/TASK-003.md#approval-003) · Завершены производство «Семенной почты» D1.2 и локальная передача `wooden-crate-a/v001` |
+| TASK-004 | Independent Asset Review | APPROVED | [APPROVAL-004](tasks/TASK-004.md#approval-004) · 26/26 критериев D. Ассет IN_REVIEW, Artistic PASS, Technical PENDING (R004-T01), Web PENDING |
+| PROCESS-001 | Agent Context & Token Efficiency | APPROVED | [APPROVAL-PROCESS-001](tasks/PROCESS-001.md#approval-process-001) · Принят протокол ревью и передачи. Эффективность предстоит измерить |
+| TASK-005 | Reusable Asset Production Pipeline | READY TO START | Требуется отдельная постановка. Повторяемый экспорт, схема записи, измерения и сравнение вариантов оптимизации. [Автопроверки, независимые контрольные тесты и замер эффективности](#ожидаемые-результаты-task-005) |
 | TASK-006 | Web Platform Technical Foundation | PLANNED | Проверенная совместимость стека, основа сайта, проверка каталога, сборка и тесты |
 | TASK-007 | Asset Viewer | PLANNED | Интерактивный просмотр кандидата и первые доказательства для Web |
 | TASK-008 | Asset Gallery | PLANNED | Галерея, переход к версии ассета, сквозная проверка Web и решение о приёмке модели |
