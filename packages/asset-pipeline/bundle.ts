@@ -1,3 +1,4 @@
+import { parseJson } from "./json.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync, lstatSync } from "node:fs";
@@ -13,18 +14,18 @@ import {
   type Asset,
   type Metrics,
 } from "../asset-schema/index.ts";
-import { verifyVerdict } from "./verdict.ts";
+import { verifyHistory, verifyVerdict } from "./verdict.ts";
 import { analyze } from "./analyze.ts";
 import { pixels, rgbHash, sha } from "./images.ts";
 
 export function json(path: string) {
-  return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(readFileSync(path)));
+  return parseJson(new TextDecoder("utf-8", { fatal: true }).decode(readFileSync(path)));
 }
 // Проверка и разбор одних и тех же байтов. Хеш поступает из независимой передачи.
 export function pinnedJson(path: string, expected: string) {
   const bytes = readFileSync(path);
   assert.equal(sha(bytes), sha256.parse(expected), "SHA-256 " + path);
-  return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+  return parseJson(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
 }
 export function hash(path: string) {
   return sha(readFileSync(path));
@@ -157,7 +158,6 @@ export function bindings(repo: string, ledger: string, a: Asset, files: Record<s
         assert.notEqual(e.reviewCommit, previous, "Нужна новая ревизия заключения");
         revision(previous, e.reviewCommit);
       }
-      prior.set(e.gate, e.reviewCommit);
       git("merge-base", "--is-ancestor", first.reviewBase, e.reviewedCommit);
       const task = git("show", e.reviewedCommit + ":" + first.task).toString();
       assert(task.includes(first.assetSha256) && task.includes(first.glbSha256),
@@ -173,8 +173,12 @@ export function bindings(repo: string, ledger: string, a: Asset, files: Record<s
       const bytes = commit ? git("show", commit + ":" + path) : readFileSync(regular(repo, path));
       const measured = sha(bytes);
       assert.equal(measured, expected, "Доказательство " + path);
-      if (e.type === "GATE_REVIEW" && path === reportPath(e))
-        verifyVerdict(e, new TextDecoder("utf-8", { fatal: true }).decode(bytes), measured);
+      if (e.type === "GATE_REVIEW" && path === reportPath(e)) {
+        const decision = verifyVerdict(e, new TextDecoder("utf-8", { fatal: true }).decode(bytes), measured);
+        const previous = prior.get(e.gate);
+        if (previous) verifyHistory(git, previous, e.reviewCommit, path, decision);
+        prior.set(e.gate, e.reviewCommit);
+      }
       verified.push({ path, commit, sha256: measured });
     }
   }

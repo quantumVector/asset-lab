@@ -238,7 +238,7 @@ function synthetic(repo: string) {
   const reviewedCommit = snapshot();
   const report = "docs/reviews/REVIEW-001-TECHNICAL.md";
   type Issue = { id: string; priority: string; status: string; note: string };
-  function publish(round: string, result: string, issues: Issue[] = [], edit = (text: string) => text) {
+  function publish(round: string, result: string, issues: Issue[] = [], edit = (text: string) => text, path = report) {
     const verdict = {
       submissionEventId: first.eventId, assetId: first.assetId, assetVersion: first.assetVersion,
       revision: first.revision, assetSha256: first.assetSha256, glbSha256: glb,
@@ -248,13 +248,13 @@ function synthetic(repo: string) {
       "# REVIEW-001", "", `**Technical Quality Gate · ${result}** · ${round}`, "",
       "```assetlab-review", JSON.stringify(verdict), "```", "",
     ].join("\n"));
-    put(join(repo, report), document);
-    git("add", report);
+    put(join(repo, path), document);
+    git("add", path);
     const reviewCommit = snapshot();
     return {
       ...shared, ...verdict, eventId: "review-" + round, type: "GATE_REVIEW", reviewCommit,
-      evidence: { [report]: sha(document) },
-      reportUrl: "https://example.org/blob/" + reviewCommit + "/" + report,
+      evidence: { [path]: sha(document) },
+      reportUrl: "https://example.org/blob/" + reviewCommit + "/" + path,
       status: { ...shared.status, Technical: result, Asset: result === "FAIL" ? "CHANGES_REQUIRED" : "IN_REVIEW" },
     };
   }
@@ -264,7 +264,7 @@ function synthetic(repo: string) {
   const events = { schemaVersion: "1", pathBase: "repository", events: [first, review] };
   const log = join(repo, "events.json");
   put(log, JSON.stringify(events));
-  return { root, log, events, first, review, publish, a, m, r, bytes };
+  return { root, log, events, first, review, publish, git, snapshot, a, m, r, bytes };
 }
 
 test("минимальный независимый комплект и привязки", (t) => {
@@ -614,29 +614,51 @@ test("R005-01: P0/P1 требуют FAIL, P2 допускает ожидание
   }
 });
 
-test("R005-04: поверхности с границей, замкнутые детали и невозможные V/E/F/T", (t) => {
+test("R005-04: одинаковые инварианты metrics и blenderReport", (t) => {
   const { m } = synthetic(temp(t));
-  function valid(counts: number[], parts = 1) {
+  const matrix = Array.from({ length: 4 }, (_, i) => [0, 1, 2, 3].map((j) => Number(i === j)));
+  function check(counts: number[], parts: number, expected: boolean) {
     const [vertices, , , triangles] = counts;
-    const object_names = Array.from({ length: parts }, (_, i) => "part" + i);
-    return metrics.safeParse({
-      ...m, source: { ...m.source, vertices, counts, object_names },
-      scene_triangles: triangles,
-      roundtrip: { ...m.roundtrip, stats: { ...m.roundtrip.stats, vertices, triangles } },
-    }).success;
+    const objects = Array.from({ length: parts }, (_, i) => "part" + i);
+    const children = Object.fromEntries(objects.map((name) => [name, { parent: "tile", matrix }]));
+    const stats = { ...m.roundtrip.stats, vertices, triangles };
+    const source = { ...m.source, vertices, counts, object_names: objects };
+    const label = counts.join("/") + " K=" + parts;
+    assert.equal(metrics.safeParse({
+      ...m, source, scene_triangles: triangles, roundtrip: { ...m.roundtrip, stats },
+    }).success, expected, "metrics " + label);
+    assert.equal(blenderReport.safeParse({
+      blender: "test", build: "test", input: m.sha256, stats: { ...stats, objects }, counts,
+      hierarchy: { tile: { parent: null, matrix }, ...children },
+      coverage: { "": { faces: triangles, normals: 3 * triangles, uv: 0 } },
+    }).success, expected, "blenderReport " + label);
   }
-  assert(valid([3, 3, 1, 1]));
-  assert(valid([4, 4, 1, 2]));
-  assert(valid([4, 5, 2, 2]));
-  assert(valid([4, 6, 4, 4]));
-  assert(valid([48, 72, 30, 84], 3));
-  for (const counts of [
-    [48, 72, 0, 84], [1, 72, 30, 84], [48, 0, 30, 84], [48, 71, 30, 84],
-    [48, 73, 30, 84], [48, 145, 30, 84], [48, 72, 30, 29], [4, 4, 1, 3],
-    [3, 4, 2, 2], [6, 5, 2, 2], [0, 0, 0, 0],
-  ]) assert(!valid(counts), String(counts));
-  assert(!valid([6, 6, 1, 4], 2));
-  assert(!valid([5, 6, 2, 2], 2));
+
+  for (const [parts, counts] of [
+    [1, [3, 3, 1, 1]], [1, [4, 4, 1, 2]], [1, [4, 5, 2, 2]], [1, [4, 6, 4, 4]],
+    [1, [6, 6, 2, 2]], [2, [6, 6, 2, 2]], [2, [7, 9, 5, 5]], [3, [48, 72, 30, 84]],
+    [3, [90, 90, 3, 84]], [67, [5594, 5594, 67, 5460]], [67, [2864, 5042, 2312, 5460]],
+  ] as const) check([...counts], parts, true);
+  for (const [parts, counts] of [
+    [1, [48, 72, 0, 84]], [1, [1, 72, 30, 84]], [1, [48, 0, 30, 84]], [1, [48, 71, 30, 84]],
+    [1, [48, 73, 30, 84]], [1, [48, 145, 30, 84]], [1, [48, 72, 30, 29]], [1, [4, 4, 1, 3]],
+    [1, [3, 4, 2, 2]], [1, [6, 5, 2, 2]], [1, [0, 0, 0, 0]], [2, [6, 6, 1, 4]],
+    [2, [5, 6, 2, 2]], [1, [5, 5, 2, 2]], [3, [89, 90, 3, 84]], [3, [89, 89, 3, 84]],
+    [67, [2864, 5042, 67, 5460]], [67, [5593, 5594, 67, 5460]], [67, [10083, 10083, 2312, 5460]],
+    [1, [3, 3, 2, 2]], [1, [4, 6, 2, 2]], [1, [6, 7, 3, 3]], [3, [9, 9, 4, 4]], [1, [4.5, 5, 2, 2]],
+  ] as const) check([...counts], parts, false);
+
+  for (const n of [3, 4, 5, 12, 128]) {
+    // Открытый веер, замкнутая бипирамида, два n-угольника с общим ребром.
+    check([n + 1, 2 * n, n, n], 1, true);
+    check([n + 2, 3 * n, 2 * n, 2 * n], 1, true);
+    check([2 * n - 2, 2 * n - 1, 2, 2 * n - 4], 1, true);
+    check([2 * n - 1, 2 * n - 1, 2, 2 * n - 4], 1, false);
+    for (const k of [1, 2, 7]) {
+      check([k * n, k * n, k, k * (n - 2)], k, true);
+      check([k * n - 1, k * n, k, k * (n - 2)], k, false);
+    }
+  }
 });
 
 test("R005-04: CLI сверяет измеренные E и F независимо от согласованных агрегатов", (t) => {
@@ -693,5 +715,103 @@ test("R005-04: CLI сверяет измеренные E и F независим
     assert.deepEqual(summary.errors, ["export"]);
     const detail = JSON.parse(readFileSync(join(repo, summary.report), "utf8"));
     assert.match(detail.rows.find((row: { id: string }) => row.id === "export").message, /V\/E\/F\/T мастера/);
+  }
+});
+
+test("R005-01: история решения при наследовании, переносе и новой редакции", (t) => {
+  const repo = temp(t);
+  const { root, events, first, log, git, snapshot, publish } = synthetic(repo);
+  const { a, files } = inspectBundle(root);
+  const open = { id: "S-1", priority: "P1", status: "OPEN", note: "Размер" };
+  const closed = { ...open, status: "CLOSED", note: "Измерено" };
+  const path = "docs/reviews/REVIEW-OLD-TECHNICAL.md";
+  const old = publish("R03", "PASS", [closed], undefined, path);
+  const fail = publish("R02", "FAIL", [open]);
+  function check(row: typeof old, commit = row.reviewCommit, file = Object.keys(row.evidence)[0]) {
+    const next = { ...row, reviewCommit: commit, reportUrl: "https://example.org/blob/" + commit + "/" + file,
+      evidence: { [file]: Object.values(row.evidence)[0] } };
+    put(log, JSON.stringify({ ...events, events: [first, fail, next] }));
+    return bindings(repo, log, a, files).latest.Technical;
+  }
+  put(join(repo, "other.txt"), "Независимое изменение");
+  git("add", "other.txt");
+  const descendant = snapshot();
+  assert.throws(() => check(old, descendant), /уже существовало/);
+  const moved = path.replace("OLD", "MOVED");
+  git("mv", path, moved);
+  const renamed = snapshot();
+  assert.throws(() => check(old, renamed, moved), /уже существовало/);
+  git("rm", moved);
+  snapshot();
+  const restored = publish("R03", "PASS", [closed], (s) => s + "\nНовая подпись\n");
+  assert.throws(() => check(restored), /уже существовало/);
+  assert.equal(check(publish("R04", "PASS", [closed])), "PASS");
+});
+
+test("R005-01: влитая ветка не наследовала отказ", (t) => {
+  const repo = temp(t);
+  const { root, events, first, log, git, publish } = synthetic(repo);
+  const { a, files } = inspectBundle(root);
+  git("branch", "parallel");
+  const fail = publish("R02", "FAIL");
+  git("switch", "-q", "parallel");
+  const old = publish("R03", "PASS", [], undefined, "docs/reviews/REVIEW-SIDE-TECHNICAL.md");
+  git("switch", "-q", "-");
+  git("-c", "user.name=Test", "-c", "user.email=test@example.org", "-c", "commit.gpgSign=false",
+    "merge", "-qm", "Слияние", "parallel");
+  const reviewCommit = git("rev-parse", "HEAD");
+  const inherited = { ...old, reviewCommit, reportUrl: old.reportUrl.replace(old.reviewCommit, reviewCommit) };
+  put(log, JSON.stringify({ ...events, events: [first, fail, inherited] }));
+  assert.throws(() => bindings(repo, log, a, files), /уже существовало/);
+});
+
+test("R005-01: неоднозначные ключи в журнале и заключении, заголовки и блоки", (t) => {
+  const repo = temp(t);
+  const { root, events, first, log, publish } = synthetic(repo);
+  const { a, files } = inspectBundle(root);
+  const issue = { id: "S-1", priority: "P1", status: "CLOSED", note: 'Текст } "ключ": {' };
+  const check = () => bindings(repo, log, a, files);
+  put(log, JSON.stringify(events).replace('"events":', '"events":[],"events":'));
+  assert.throws(check, /Повтор ключа/);
+  for (const [edit, error] of [
+    [(s: string) => s.replace('"status":', '"status":"OPEN","status":'), /Повтор ключа/],
+    [(s: string) => s.replace('"status":', '"st\\u0061tus":"OPEN","status":'), /Повтор ключа/],
+    [(s: string) => s.replace('"result":', '"result":"FAIL","result":'), /Повтор ключа/],
+    [(s: string) => " **Technical Quality Gate · FAIL** · R02\n" + s, /одно заключение/],
+    [(s: string) => "\t**Web Quality Gate · PENDING** · R05\n" + s, /одно заключение/],
+    [(s: string) => s + "  ~~~assetlab-review\n{}\n  ~~~\n", /один блок/],
+  ] as const) {
+    const row = publish("R02", "PASS", [issue], edit);
+    put(log, JSON.stringify({ ...events, events: [first, row] }));
+    assert.throws(check, error);
+  }
+  const ok = publish("R02", "PASS", [issue, { ...issue, id: "S-2" }]);
+  put(log, JSON.stringify({ ...events, events: [first, ok] }));
+  assert.equal(check().latest.Technical, "PASS");
+});
+
+test("R005-07: CLI сохраняет 1.6e308 и не пишет частичный glb.json при переполнении", (t) => {
+  const repo = temp(t);
+  const file = join(repo, "extent.glb");
+  const f = fixture();
+  f.bin.writeFloatLE(-1, 0);
+  f.position.min[0] = -1;
+  for (const scale of [8e307, 1e308]) {
+    Object.assign(f.doc.nodes[0], { scale: [scale, 1, 1] });
+    put(file, f.bytes());
+    const run = spawnSync(process.execPath, [resolve("tools/pipeline/cli.ts"), "analyze", file],
+      { cwd: repo, encoding: "utf8" });
+    const report = join(repo, JSON.parse(run.stdout).report);
+    const result = join(dirname(report), "glb.json");
+    if (scale === 8e307) {
+      assert.equal(run.status, 0);
+      assert.deepEqual(JSON.parse(readFileSync(result, "utf8")).dimensions, [1.6e308, 1, 1]);
+    } else {
+      assert.equal(run.status, 1);
+      const [row] = JSON.parse(readFileSync(report, "utf8")).rows;
+      assert.equal(row.code, "INVALID");
+      assert.match(row.message, /dimensions\.0.*конечный габарит/);
+      assert(!existsSync(result));
+    }
   }
 });

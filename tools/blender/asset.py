@@ -18,6 +18,34 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def validate_surface(mesh, name):
+    """Проверка фактических контуров до объединения и после импорта."""
+    edges = mesh.edge_keys
+    require(len(set(edges)) == len(edges), "Повтор ребра " + name)
+    uses = [0] * len(edges)
+    outlines = set()
+    vertices = set()
+    triangles = 0
+    for polygon in mesh.polygons:
+        cycle = list(polygon.vertices)
+        require(len(cycle) >= 3 and len(set(cycle)) == len(cycle), "Контур грани " + name)
+        vertices.update(cycle)
+        triangles += len(cycle) - 2
+        outline = set()
+        for i, loop_index in enumerate(polygon.loop_indices):
+            edge = mesh.loops[loop_index].edge_index
+            ends = tuple(sorted((cycle[i], cycle[(i + 1) % len(cycle)])))
+            require(edges[edge] == ends, "Ребро вне контура " + name)
+            uses[edge] += 1
+            outline.add(edge)
+        key = frozenset(outline)
+        require(key not in outlines, "Повтор контура " + name)
+        outlines.add(key)
+    require(all(n in (1, 2) for n in uses), "Смежность рёбер " + name)
+    require(len(vertices) == len(mesh.vertices), "Изолированная вершина " + name)
+    require(triangles == len(mesh.loop_triangles), "Триангуляция " + name)
+
+
 def measure(scene, root_name):
     bpy.context.view_layer.update()
     root = scene.objects[root_name]
@@ -51,12 +79,7 @@ def measure(scene, root_name):
         mesh = obj.data
         mesh.calc_loop_triangles()
         require(mesh.polygons and len(mesh.vertices) >= 3, "Пустая деталь " + obj.name)
-        uses = [0] * len(mesh.edges)
-        for loop in mesh.loops:
-            uses[loop.edge_index] += 1
-        require(all(n in (1, 2) for n in uses), "Смежность рёбер " + obj.name)
-        require(len({loop.vertex_index for loop in mesh.loops}) == len(mesh.vertices),
-                "Изолированная вершина " + obj.name)
+        validate_surface(mesh, obj.name)
         edges += len(mesh.edges)
         polygons += len(mesh.polygons)
         triangles += len(mesh.loop_triangles)

@@ -1,3 +1,4 @@
+import { parseJson } from "./json.ts";
 import { z } from "zod";
 
 export class GlbError extends Error {
@@ -215,7 +216,7 @@ export function split(bytes: Buffer) {
   const json = chunk(0x4e4f534a);
   let raw;
   try {
-    raw = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(json));
+    raw = parseJson(new TextDecoder("utf-8", { fatal: true }).decode(json));
   } catch {
     throw new GlbError("JSON", "UTF-8 JSON", "ошибка разбора");
   }

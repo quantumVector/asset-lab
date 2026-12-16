@@ -95,16 +95,41 @@ export const recipe = z.looseObject({
 
 const counts = z.tuple([positive, positive, positive, positive]);
 
-// Поверхности без свободных рёбер и вершин. У n-угольника n-2 треугольника.
-function surface([v, e, f, t]: number[], objects: number) {
-  const corners = t + 2 * f;
-  const boundary = 2 * e - corners;
-  // Для максимума рёбер оставляем всем остальным деталям по треугольнику.
-  const largest = v - 3 * (objects - 1);
-  return Number.isSafeInteger(corners) && Number.isSafeInteger(2 * e) &&
-    largest >= 3 && f >= objects && t >= f && t <= f * (largest - 2) &&
-    v <= e && e <= largest * (largest - 1) / 2 + 3 * (objects - 1) &&
-    e <= corners && (boundary === 0 || boundary >= 3);
+// Необходимые условия. Сами циклы граней и смежность проверяются на меше.
+function surface(values: number[], objects: number) {
+  if (!values.every(Number.isSafeInteger)) return false;
+  const [v, e, f, t] = values.map(BigInt);
+  const k = BigInt(objects);
+  if (k < 1n || v < 3n * k || f < k || t < f || e < v) return false;
+
+  const corners = t + 2n * f;
+  const shared = corners - e;
+  const boundary = e - shared;
+  // Не менее 2K−F деталей имеют ровно одну грань. Их края независимы.
+  if (shared < 0n || boundary < 0n || (boundary > 0n && boundary < 3n) ||
+      boundary < 3n * (2n * k - f)) return false;
+  if (f === k) return v === corners && e === corners;
+
+  // Одной грани на деталь достаточно не более V углов. Для остальных
+  // верхняя граница достигается при K−1 отдельных треугольниках.
+  const largest = v - 3n * (k - 1n);
+  const pairs = (n: bigint) => n * (n - 1n) / 2n;
+  if (corners > v + (f - k) * largest || e > pairs(largest) + 3n * (k - 1n)) return false;
+
+  // При E=V степени всех вершин равны двум. Каждый компонент — цикл,
+  // и вторую грань с тем же контуром профиль исключает. Поэтому при
+  // общем ребре V ≤ E−1, т.е. теряются как минимум оба его конца.
+  if (shared > 0n && e === v) return false;
+  if (t === f) {
+    // У разных треугольников максимум одно общее ребро. Без него
+    // пара даёт не более одной общей вершины, с ним — две.
+    const facePairs = pairs(f - k + 1n);
+    if (shared > facePairs || corners - v > facePairs + shared) return false;
+    // Концы общего ребра имеют степень ≥3. Вершин такой степени
+    // не больше суммы (степень−2). Внутренние вершины все такие.
+    if (shared > pairs(2n * (e - v)) || 3n * v > 2n * e + boundary) return false;
+  }
+  return true;
 }
 
 export const sceneStats = z.object({

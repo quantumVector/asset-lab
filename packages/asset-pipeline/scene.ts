@@ -67,7 +67,9 @@ export function sceneMetrics(doc: Document, data: Decoded, totals: number[], sel
       check(!parents.has(child), path, "единственный родитель", child);
       parents.add(child);
     }
-    return local(n, i);
+    const matrix = local(n, i);
+    check(matrix.every(Number.isFinite), "nodes." + i, "конечная локальная матрица", matrix.map(String));
+    return matrix;
   });
   const pending = nodes.map((_, i) => i).filter((i) => !parents.has(i));
   for (const i of pending) for (const child of nodes[i].children) pending.push(child);
@@ -100,10 +102,12 @@ export function sceneMetrics(doc: Document, data: Decoded, totals: number[], sel
     calls = 0;
   for (const { i, world } of queue) {
     const node = nodes[i];
+    check(world.every(Number.isFinite), "nodes." + i, "конечная мировая матрица", world.map(String));
     for (const child of node.children) queue.push({ i: child, world: multiply(world, matrices[child]) });
     if (node.mesh === undefined) continue;
     instances++;
     triangles += totals[node.mesh];
+    check(Number.isSafeInteger(triangles), "scene_triangles", "точное число треугольников", triangles);
     for (const p of meshes[node.mesh].primitives) {
       calls++;
       if (p.material !== undefined) materials.add(p.material);
@@ -113,13 +117,19 @@ export function sceneMetrics(doc: Document, data: Decoded, totals: number[], sel
         const n = (indices?.[k] ?? k) * 3;
         for (let r = 0; r < 3; r++) {
           const x = world[r] * d[n] + world[r + 4] * d[n + 1] + world[r + 8] * d[n + 2] + world[r + 12];
-          check(Number.isFinite(x), "nodes." + i, "конечная координата", x);
+          if (!Number.isFinite(x)) throw new GlbError("nodes." + i, "конечная координата", String(x));
           lo[r] = Math.min(lo[r], x);
           hi[r] = Math.max(hi[r], x);
         }
       }
     }
   }
+  // Обе границы могут быть конечными при непредставимой разности.
+  const dimensions = instances ? hi.map((max, i) => {
+    const length = max - lo[i];
+    check(Number.isFinite(length), "dimensions." + i, "конечный габарит", [lo[i], max]);
+    return length;
+  }) : null;
   return {
     scene,
     root: roots.length === 1 ? (nodes[roots[0]].name ?? null) : null,
@@ -131,6 +141,6 @@ export function sceneMetrics(doc: Document, data: Decoded, totals: number[], sel
     measured_draw_calls: null,
     axes: "glTF XYZ, m",
     bounds: instances ? [lo, hi] : null,
-    dimensions: instances ? hi.map((x, i) => x - lo[i]) : null,
+    dimensions,
   };
 }

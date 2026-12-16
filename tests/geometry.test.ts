@@ -348,3 +348,36 @@ test("R005-03: произведение корректных TRS не обяза
   assert.equal(scene_triangles, 2);
   assert(bounds && Math.abs(bounds[1][1] - 3 * Math.SQRT2) < 1e-12);
 });
+
+for (const axis of [0, 1, 2]) {
+  test("R005-07: диапазон конечных координат по оси " + axis, () => {
+    const f = fixture();
+    f.bin.writeFloatLE(-1, 4 * axis);
+    f.position.min[axis] = -1;
+    for (const n of [Number.MIN_VALUE, 8e307, -8e307, Number.MAX_VALUE / 2, 1e308, -1e308]) {
+      const scale = [1, 1, 1];
+      scale[axis] = n;
+      Object.assign(f.doc.nodes[0], { scale });
+      if (Math.abs(n) === 1e308) {
+        assert.throws(() => analyze(f.bytes()), (err) =>
+          err instanceof GlbError && err.code === "INVALID" && err.path === "dimensions." + axis);
+      } else {
+        assert.equal(analyze(f.bytes()).dimensions?.[axis], 2 * Math.abs(n));
+      }
+    }
+  });
+}
+
+test("R005-07: переполнение промежуточной матрицы и сдвига, конечная граница", () => {
+  const f = fixture();
+  const max = Number.MAX_VALUE;
+  Object.assign(f.doc.nodes[0], { scale: [max, 1, 1] });
+  assert.deepEqual(analyze(f.bytes()).dimensions, [max, 1, 1]);
+  Object.assign(f.doc.nodes[0], { translation: [max, 0, 0] });
+  assert.throws(() => analyze(f.bytes()), /конечная координата/);
+  // Даже у дочернего узла без меша переполнение не должно остаться незамеченным.
+  Object.assign(f.doc, { nodes: [{ scale: [max, 1, 1], mesh: 0, children: [1] }, { scale: [2, 1, 1] }] });
+  assert.throws(() => analyze(f.bytes()), /конечная мировая матрица/);
+  Object.assign(f.doc, { nodes: [{ translation: [max, 0, 0], children: [1] }, { translation: [max, 0, 0], mesh: 0 }] });
+  assert.throws(() => analyze(f.bytes()), /конечная мировая матрица/);
+});
