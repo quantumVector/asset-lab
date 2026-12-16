@@ -4,7 +4,23 @@ AssetLab is a project for building a library of original, stylized fantasy envir
 
 ## Current state
 
-This repository contains the project foundation and a local Blender production experiment. The web viewer, gallery, and reusable production tools are planned. There is no application to install or run yet.
+The repository includes a [local production pipeline](tools/pipeline/README.md) and a [read-only web foundation](docs/WEB.md). The public catalog starts empty. The viewer and gallery are planned.
+
+Use Node.js 24.x or 26.x and pnpm 12.10.1 from the repository root.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm run lint
+pnpm run typecheck
+pnpm test
+pnpm run test:web
+pnpm run build
+pnpm exec playwright install chromium
+pnpm run test:e2e
+pnpm run start
+```
+
+Open [localhost](http://127.0.0.1:3000/). For UI development, use `pnpm run dev`. The production build validates [the public selection](catalog/public.json) and packages files separately from the static app. Local candidate data stays outside the public set.
 
 The [production experiment](experiments/infra-002/reports/REPORT.md) took a crate, a rock, a tree, and a combined scene through a Blender → GLB → Blender round trip. All 17 checks passed. See the [render](experiments/infra-002/renders/preview.png) and [measurements](experiments/infra-002/reports/verification.json). These results cover local interchange only. The first library asset will have its own artistic and browser reviews.
 

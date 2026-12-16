@@ -1,0 +1,229 @@
+import { spawnSync } from "node:child_process";
+import { resolve } from "node:path";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { prepareCatalog } from "@assetlab/asset-pipeline/catalog";
+import { inventory } from "../../packages/asset-pipeline/bundle.ts";
+import { journal } from "../../packages/asset-schema/index.ts";
+import { appId } from "../../tools/web/release.ts";
+import { put, sha, synthetic } from "../synthetic.ts";
+
+const temp = mkdtempSync(join(tmpdir(), "asset-web-"));
+const buildId = sha("build");
+const other = sha("other");
+afterAll(() => rmSync(temp, { recursive: true, force: true }));
+
+function setup(allowed = true) {
+  const repo = mkdtempSync(join(temp, "repo-"));
+  const data = synthetic(repo, allowed);
+  const { first } = data;
+  const row = { id: "tile", version: "v002", assetSha256: first.assetSha256 };
+  const list = join(repo, "catalog/public.json");
+  const log = join(repo, "catalog/acceptance.json");
+  const out = join(repo, "output");
+  put(log, JSON.stringify(data.events));
+  put(list, JSON.stringify([row]));
+  put(join(repo, "work/candidates.json"), JSON.stringify([row]));
+  const run = (mode: "public" | "local" = "public", target = buildId) =>
+    prepareCatalog(repo, out, mode, target);
+  return { ...data, repo, list, row, out, log, run };
+}
+
+test("пустой список не требует журнала или локальных материалов", () => {
+  const repo = mkdtempSync(join(temp, "empty-"));
+  put(join(repo, "catalog/public.json"), "[]");
+  const out = join(repo, "out");
+  expect(prepareCatalog(repo, out, "public", buildId)).toEqual({ assets: [], buildId });
+  expect(Object.keys(inventory(out))).toEqual(["index.json"]);
+});
+
+test("идентификатор фиксирует путь и байты приложения отдельно от отбора", () => {
+  const root = mkdtempSync(join(temp, "shell-"));
+  put(join(root, "index.html"), "a");
+  put(join(root, "404.html"), "b");
+  const before = appId(root);
+  put(join(temp, "public.json"), "[]");
+  expect(appId(root)).toBe(before);
+  put(join(root, "index.html"), "c");
+  expect(appId(root)).not.toBe(before);
+  put(join(root, "recipe.json"), "{}");
+  expect(() => appId(root)).toThrow(/Посторонний/);
+});
+
+test("локальный кандидат без лицензии не попадает в пустой публичный набор", () => {
+  const d = setup(false);
+  put(d.list, "[]");
+  expect(d.run("local").assets[0].license).toBeNull();
+  expect(prepareCatalog(d.repo, join(d.repo, "public"), "public", buildId).assets).toEqual([]);
+  expect(() => d.run()).toThrow(/EEXIST/);
+});
+
+test.each([
+  ["дубликат", (d) => put(d.list, JSON.stringify([d.row, d.row])), /Повтор версии/],
+  ["повтор ключа", (d) => put(d.list, '[{"id":"x","id":"y"}]'), /Повтор ключа/],
+  ["выход за версию", (d) => put(d.list, JSON.stringify([{ ...d.row, id: "../tile" }])), /id/],
+  ["неверная схема", (d) => put(join(d.root, "asset.json"), "{}"), /schemaVersion/],
+  ["путь источника", (d) => put(join(d.root, "asset.json"), JSON.stringify({
+    ...d.a, paths: { ...d.a.paths, source: "../tile.blend" },
+  })), /source/],
+  ["хеш записи", (d) => put(d.list, JSON.stringify([{ ...d.row, assetSha256: other }])), /SHA-256 asset/],
+  ["пропуск", (d) => rmSync(join(d.root, d.a.paths.recipe)), /Отсутствует/],
+  ["подмена GLB", (d) => put(join(d.root, d.a.paths.glb), Buffer.alloc(d.bytes.length)), /SHA-256/],
+  ["лишний файл", (d) => put(join(d.root, "debug.txt"), "x"), /Лишний/],
+  ["символическая ссылка", (d) => {
+    const path = join(d.repo, "catalog/tile");
+    renameSync(path, join(d.repo, "copy"));
+    symlinkSync(join(d.repo, "copy"), path);
+  }, /Ссылка/],
+  ["нет доказательства", (d) => rmSync(join(d.repo, "proof.txt")), /ENOENT/],
+  ["нет решения", () => {}, /Нет разрешения/],
+] satisfies [string, (data: ReturnType<typeof setup>) => void, RegExp][])("R06 · %s", (_, change, reason) => {
+  const d = setup();
+  change(d);
+  expect(() => d.run()).toThrow(reason);
+});
+
+test("отдельная проверка прав", () => {
+  expect(() => setup(false).run()).toThrow(/Нет прав/);
+});
+
+// Настоящие коммиты и документы по контракту TASK-005 внутри временного репозитория.
+function approved() {
+  const d = setup();
+  const { first, review, git, repo, snapshot } = d;
+  const shared = {
+    date: first.date, author: "owner", assetId: "tile", assetVersion: "v002", revision: "A",
+    assetSha256: first.assetSha256, glbSha256: first.glbSha256, submissionEventId: "first",
+    criteria: first.criteria,
+  };
+  const target = { ...shared, type: "TARGET_BUILD", targetBuild: buildId, eventId: "build",
+    status: first.status, evidence: first.evidence };
+  const status = { ...first.status };
+  function pass(gate: "Technical" | "Artistic" | "Web", asset: string) {
+    const { author, date, ...identity } = shared;
+    const verdict = {
+      ...identity, gate, result: "PASS", round: "R01", reviewer: "review", issues: [],
+      reviewedCommit: review.reviewedCommit,
+      ...(gate === "Web" && { targetBuild: buildId, webLoadedSha256: first.glbSha256 }),
+    };
+    const path = "docs/reviews/REVIEW-002-" + gate.toUpperCase() + ".md";
+    const document = [`**${gate} Quality Gate · PASS** · R01`, "```assetlab-review",
+      JSON.stringify(verdict), "```"].join("\n");
+    put(join(repo, path), document);
+    git("add", path);
+    const reviewCommit = snapshot();
+    status[gate] = "PASS";
+    return {
+      ...verdict, author, date, type: "GATE_REVIEW", eventId: gate, reviewCommit,
+      evidence: { [path]: sha(document) }, status: { ...status, Asset: asset },
+      reportUrl: "https://example.org/blob/" + reviewCommit + "/" + path,
+    };
+  }
+  const technical = pass("Technical", "IN_REVIEW");
+  const art = pass("Artistic", "AWAITING_WEB");
+  const web = pass("Web", "READY_FOR_APPROVAL");
+  function documented<T extends { eventId: string }>(event: T) {
+    const path = event.eventId + ".json";
+    const bytes = JSON.stringify(event);
+    put(join(repo, path), bytes);
+    return { ...event, evidence: { [path]: sha(bytes) } };
+  }
+  const decision = { ...shared, targetBuild: buildId, status: { ...web.status, Asset: "APPROVED" } };
+  const approval = documented({ ...decision, type: "ASSET_APPROVAL", eventId: "approve", userApproval: true,
+    reviews: { Technical: "Technical", Artistic: "Artistic", Web: "Web" } });
+  const grant = documented({ ...decision, type: "DISTRIBUTION", eventId: "grant",
+    approvalEventId: "approve", distributionAuthorized: true });
+  const rows = [first, target, technical, art, web, approval, grant];
+  const log = { ...d.events, events: rows };
+  put(d.log, JSON.stringify(log));
+  return { d, log, target, technical, art, web, approval, grant };
+}
+
+describe("решения и доставка", () => {
+  let sample: ReturnType<typeof approved>;
+  beforeAll(() => { sample = approved(); });
+  test("три PASS, утверждение, выпуск и точный состав", () => {
+    const { d } = sample;
+    const index = d.run();
+    const item = index.assets[0];
+    expect(index.buildId).toBe(buildId);
+    expect(item).toEqual({
+      ...d.row, title: "Tile", category: "tile", description: "test", attribution: "test", license: "test",
+      triangles: 1, bytes: d.bytes.length, glbSha256: sha(d.bytes),
+      previewSha256: d.a.files[d.a.paths.preview].sha256,
+      glb: "/catalog/tile/v002/tile.glb", preview: "/catalog/tile/v002/tile.png",
+    });
+    expect(inventory(d.out)).toEqual({
+      "index.json": sha(JSON.stringify(index) + "\n"),
+      "tile/v002/tile.glb": sha(d.bytes), "tile/v002/tile.png": item.previewSha256,
+    });
+  });
+  test.each(["build", "Technical", "Artistic", "Web", "approve"])("без события %s", (id) => {
+    const { log } = sample;
+    expect(journal.safeParse({ ...log, events: log.events.filter((e) => e.eventId !== id) }).success).toBe(false);
+  });
+  test("нет отдельного разрешения, отзыв, другая сборка и замена документа", () => {
+    const { d, log, grant } = sample;
+    const check = (name: string, target = buildId) =>
+      prepareCatalog(d.repo, join(d.repo, name), "public", target);
+    const original = readFileSync(d.log);
+    try {
+      expect(() => check("foreign", other)).toThrow(/Другая сборка/);
+      put(d.log, JSON.stringify({ ...log, events: log.events.slice(0, -1) }));
+      expect(() => check("missing")).toThrow(/Нет разрешения/);
+      const revoked = { ...grant, eventId: "revoked", distributionAuthorized: false };
+      const doc = JSON.stringify({ ...revoked, evidence: undefined });
+      put(join(d.repo, "revoked.json"), doc);
+      revoked.evidence = { "revoked.json": sha(doc) };
+      put(d.log, JSON.stringify({ ...log, events: [...log.events, revoked] }));
+      expect(() => check("revoked")).toThrow(/Нет разрешения/);
+      put(d.log, JSON.stringify({ ...log, events: [...log.events, { ...revoked, distributionAuthorized: true }] }));
+      expect(() => check("forged")).toThrow(/Содержание решения/);
+    } finally { put(d.log, original); }
+  });
+  test("байты Web, критерии, последующий отказ и смена цели отменяют старые основания", () => {
+    const { log, art, web, target, approval, grant } = sample;
+    const fail = { ...web, round: "R02", result: "FAIL", eventId: "fail",
+      evidence: { "docs/reviews/REVIEW-002-WEB.md": other },
+      status: { ...web.status, Asset: "CHANGES_REQUIRED", Web: "FAIL" } };
+    const changed = { ...target, eventId: "changed", targetBuild: other, status: art.status };
+    for (const events of [
+      [...log.events.slice(0, 4), { ...web, webLoadedSha256: other }],
+      [...log.events.slice(0, 4), { ...web, criteria: { "rules.md": other } }],
+      [...log.events, fail, { ...grant, eventId: "again" }],
+      [...log.events, changed, { ...approval, eventId: "again" }],
+      [...log.events.slice(0, -2), { ...approval, reviews: { ...approval.reviews, Web: "old" } }],
+    ]) expect(journal.safeParse({ ...log, events }).success).toBe(false);
+    expect(journal.parse({ ...log, events: [...log.events, changed] }).events.at(-1)?.status.Web).toBe("PENDING");
+    expect(journal.parse({ ...log, events: [...log.events, fail] }).events.at(-1)?.status.Web).toBe("FAIL");
+  });
+});
+
+test("CLI разделяет режимы и снимает прежний результат при ошибке R06", () => {
+  const { repo, row, list } = setup(false);
+  const root = join(repo, "apps/web/out");
+  put(join(root, "index.html"), "home");
+  put(join(root, "404.html"), "missing");
+  const id = appId(root);
+  put(join(repo, "work/web/app.json"), JSON.stringify(id));
+  const run = (mode: string) => spawnSync(process.execPath, [resolve("tools/web/build.ts"), mode],
+    { cwd: repo, encoding: "utf8" });
+  const receipt = (mode: string) => JSON.parse(readFileSync(join(repo, "work/web", mode + ".json"), "utf8"));
+  expect(run("local").status).toBe(0);
+  expect(receipt("local").buildId).toBe(id);
+  put(list, "[]");
+  expect(run("public").status).toBe(0);
+  expect(receipt("public").buildId).toBe(id);
+  expect(Object.keys(receipt("public").files)).toEqual(["index.json"]);
+  put(list, JSON.stringify([row, row]));
+  const bad = run("public");
+  expect(bad.status).toBe(1);
+  expect(bad.stderr).toContain("Повтор версии");
+  expect(receipt("public")).toBeNull();
+  expect(receipt("local").buildId).toBe(id);
+  put(join(root, "index.html"), "changed");
+  expect(run("local").status).toBe(1);
+  expect(receipt("local")).toBeNull();
+});

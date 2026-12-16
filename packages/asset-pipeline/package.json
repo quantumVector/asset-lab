@@ -1,0 +1,11 @@
+{
+  "name": "@assetlab/asset-pipeline",
+  "private": true,
+  "type": "module",
+  "exports": { "./catalog": { "node": "./catalog.ts" } },
+  "dependencies": {
+    "@assetlab/asset-schema": "workspace:*",
+    "pngjs": "7.0.0",
+    "zod": "4.3.6"
+  }
+}

@@ -8,5 +8,5 @@
     "erasableSyntaxOnly": true,
     "types": ["node"]
   },
-  "include": ["packages/**/*.ts", "tools/**/*.ts", "tests/**/*.ts"]
+  "include": ["packages/**/*.ts", "tools/**/*.ts", "tests/**/*.ts", "*.config.ts"]
 }

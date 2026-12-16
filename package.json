@@ -3,19 +3,38 @@
   "private": true,
   "type": "module",
   "packageManager": "pnpm@12.10.1",
-  "engines": { "node": ">=24" },
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "check": "tsc --noEmit",
     "test": "node --test tests/*.test.ts",
-    "pipeline": "node tools/pipeline/cli.ts"
+    "pipeline": "node tools/pipeline/cli.ts",
+    "dev": "pnpm --filter @assetlab/web dev",
+    "build": "node tools/web/build.ts build",
+    "catalog:public": "node tools/web/build.ts public",
+    "catalog:local": "node tools/web/build.ts local",
+    "start": "node tools/web/serve.ts public",
+    "start:local": "node tools/web/serve.ts local",
+    "lint": "eslint apps/web packages tools tests *.config.ts eslint.config.mjs",
+    "typecheck": "pnpm run check && pnpm --filter @assetlab/web typecheck",
+    "test:web": "vitest run",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "pngjs": "7.0.0",
-    "zod": "4.3.6"
+    "zod": "4.3.6",
+    "@assetlab/asset-pipeline": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "24.10.1",
     "@types/pngjs": "6.0.5",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "@playwright/test": "1.66.0",
+    "eslint": "10.17.0",
+    "vitest": "5.1.2",
+    "@next/eslint-plugin-next": "16.5.2",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "typescript-eslint": "8.76.0"
   }
 }

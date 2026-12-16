@@ -177,6 +177,12 @@ export function bindings(repo: string, ledger: string, a: Asset, files: Record<s
       const bytes = commit ? git("show", commit + ":" + path) : readFileSync(regular(repo, path));
       const measured = sha(bytes);
       assert.equal(measured, expected, "Доказательство " + path);
+      if (e.type === "ASSET_APPROVAL" || e.type === "DISTRIBUTION") {
+        const { evidence, ...decision } = e;
+        assert.equal(Object.keys(evidence).length, 1, "Один документ решения");
+        const proof = parseJson(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+        assert.deepEqual(proof, decision, "Содержание решения");
+      }
       if (e.type === "GATE_REVIEW" && path === reportPath(e)) {
         const decision = verifyVerdict(e, bytes, measured);
         const previous = prior.get(e.gate);
@@ -186,9 +192,11 @@ export function bindings(repo: string, ledger: string, a: Asset, files: Record<s
       verified.push({ path, commit, sha256: measured });
     }
   }
+  const last = events.at(-1)!;
   return {
     event: first.eventId,
-    latest: events.at(-1)!.status,
+    latest: last.status,
+    ...(last.type === "DISTRIBUTION" && last.distributionAuthorized && { distributionBuild: last.targetBuild }),
     verified,
     criteria: first.criteria,
     evidence: first.evidence,

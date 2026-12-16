@@ -1,5 +1,8 @@
+import { id, version, sha256 } from "./identity.ts";
 import { z } from "zod";
 import { surface } from "./surface.ts";
+
+export { id, version, sha256 };
 
 const text = z.string().trim().min(1);
 const nat = z.int().nonnegative();
@@ -7,9 +10,6 @@ const positive = z.int().positive();
 const vec3 = z.tuple([z.number(), z.number(), z.number()]);
 const size = z.tuple([positive, positive]);
 const commit = z.string().regex(/^[a-f0-9]{40}$/);
-export const sha256 = z.string().regex(/^[a-f0-9]{64}$/);
-export const id = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
-export const version = z.string().regex(/^v(?!000$)\d{3}$/);
 export const relativePath = z
   .string()
   .refine(
@@ -224,7 +224,7 @@ const event = {
     Technical: result,
     Artistic: result,
     Web: result,
-    Asset: z.enum(["IN_REVIEW", "CHANGES_REQUIRED", "AWAITING_WEB", "READY_FOR_APPROVAL"]),
+    Asset: z.enum(["IN_REVIEW", "CHANGES_REQUIRED", "AWAITING_WEB", "READY_FOR_APPROVAL", "APPROVED"]),
   }),
 };
 export const submission = z.strictObject({
@@ -272,15 +272,27 @@ export function reportPath(e: Review) {
   return reports.length === 1 ? reports[0] : undefined;
 }
 
+// Отдельные события не меняют первую передачу и результаты прошедших раундов.
+const target = { ...event, submissionEventId: text, targetBuild: sha256 };
+const build = z.strictObject({ ...target, type: z.literal("TARGET_BUILD") });
+const approval = z.strictObject({
+  ...target, type: z.literal("ASSET_APPROVAL"), userApproval: z.literal(true),
+  reviews: z.record(gate, text),
+});
+const permission = z.strictObject({
+  ...target, type: z.literal("DISTRIBUTION"), approvalEventId: text, distributionAuthorized: z.boolean(),
+});
+
 export const journal = z
   .strictObject({
     schemaVersion: z.literal("1"),
     pathBase: z.literal("repository"),
-    events: z.array(z.discriminatedUnion("type", [submission, review])).min(1),
+    events: z.array(z.discriminatedUnion("type", [submission, review, build, approval, permission])).min(1),
   })
   .superRefine(({ events }, ctx) => {
     const seen = new Set<string>();
     const previous = new Map<string, Review>();
+    const approvals = new Map<string, string>();
     const reports = new Set<string>();
     const states = new Map<string, z.infer<typeof submission>>();
     for (const [i, e] of events.entries()) {
@@ -314,39 +326,59 @@ export const journal = z
         fail("Ссылка на передачу");
         continue;
       }
-      const direction = key + "/" + e.gate;
-      const prior = previous.get(direction);
-      if (prior && (e.round.length < prior.round.length ||
-          (e.round.length === prior.round.length && e.round <= prior.round)))
-        fail("Конфликт или возврат к прежнему раунду");
-      previous.set(direction, e);
-      const path = reportPath(e);
-      if (!path) fail("Нет отчёта направления по ссылке на проверку");
-      else if (reports.has(e.evidence[path])) fail("Повтор заключения");
-      else reports.add(e.evidence[path]);
-      const issues = new Map(e.issues.map((issue) => [issue.id, issue]));
-      if (issues.size !== e.issues.length) fail("Повтор замечания");
-      for (const issue of prior?.issues ?? []) {
-        if (issue.status !== "OPEN" || issue.priority === "P3") continue;
-        if (issues.get(issue.id)?.priority !== issue.priority)
-          fail("Нет решения по открытому замечанию " + issue.id);
+      if (e.type !== "GATE_REVIEW") {
+        if (Object.keys(e.criteria).length !== Object.keys(s.criteria).length ||
+            Object.keys(s.criteria).some((p) => s.criteria[p] !== e.criteria[p])) fail("Критерии решения");
+        if (e.type === "TARGET_BUILD") {
+          if (s.targetBuild === e.targetBuild) fail("Повтор сборки");
+          s.targetBuild = e.targetBuild;
+          s.status.Web = "PENDING";
+          approvals.delete(key);
+        } else {
+          if (s.targetBuild !== e.targetBuild || gate.options.some((g) => s.status[g] !== "PASS"))
+            fail("Нужны три PASS на целевой сборке");
+          if (e.type === "ASSET_APPROVAL") {
+            if (gate.options.some((g) => previous.get(key + "/" + g)?.eventId !== e.reviews[g]))
+              fail("Утверждение требует последних заключений");
+            approvals.set(key, e.eventId);
+          } else if (approvals.get(key) !== e.approvalEventId) fail("Нет действующего утверждения");
+        }
+      } else {
+        approvals.delete(key);
+        const direction = key + "/" + e.gate;
+        const prior = previous.get(direction);
+        if (prior && (e.round.length < prior.round.length ||
+            (e.round.length === prior.round.length && e.round <= prior.round)))
+          fail("Конфликт или возврат к прежнему раунду");
+        previous.set(direction, e);
+        const path = reportPath(e);
+        if (!path) fail("Нет отчёта направления по ссылке на проверку");
+        else if (reports.has(e.evidence[path])) fail("Повтор заключения");
+        else reports.add(e.evidence[path]);
+        const issues = new Map(e.issues.map((issue) => [issue.id, issue]));
+        if (issues.size !== e.issues.length) fail("Повтор замечания");
+        for (const issue of prior?.issues ?? []) {
+          if (issue.status !== "OPEN" || issue.priority === "P3") continue;
+          if (issues.get(issue.id)?.priority !== issue.priority)
+            fail("Нет решения по открытому замечанию " + issue.id);
+        }
+        const criteria = s.criteriaByGate[e.gate];
+        if (
+          criteria.length !== Object.keys(e.criteria).length ||
+          criteria.some((p) => e.criteria[p] !== s.criteria[p])
+        )
+          fail("Критерии");
+        if (
+          e.gate === "Web" &&
+          (!e.targetBuild ||
+            e.targetBuild !== s.targetBuild ||
+            e.webLoadedSha256 === undefined ||
+            (e.webLoadedSha256 !== e.glbSha256 && e.result !== "FAIL"))
+        )
+          fail("Сборка или загруженный GLB");
+        s.status[e.gate] = e.result;
       }
-      const criteria = s.criteriaByGate[e.gate];
-      if (
-        criteria.length !== Object.keys(e.criteria).length ||
-        criteria.some((p) => e.criteria[p] !== s.criteria[p])
-      )
-        fail("Критерии");
-      if (
-        e.gate === "Web" &&
-        (!e.targetBuild ||
-          e.targetBuild !== s.targetBuild ||
-          e.webLoadedSha256 === undefined ||
-          (e.webLoadedSha256 !== e.glbSha256 && e.result !== "FAIL"))
-      )
-        fail("Сборка или загруженный GLB");
-      s.status[e.gate] = e.result;
-      const expected = gate.options.some((g) => s.status[g] === "FAIL")
+      const expected = approvals.has(key) ? "APPROVED" : gate.options.some((g) => s.status[g] === "FAIL")
         ? "CHANGES_REQUIRED"
         : s.status.Technical === "PASS" && s.status.Artistic === "PASS"
           ? s.status.Web === "PASS"
@@ -355,6 +387,7 @@ export const journal = z
           : "IN_REVIEW";
       if (gate.options.some((g) => s.status[g] !== e.status[g]) || e.status.Asset !== expected)
         fail("Последний результат");
+      if (e.type !== "GATE_REVIEW") continue;
       for (const issue of e.issues) {
         if (issue.status !== "OPEN" || issue.priority === "P3") continue;
         if (e.result === "PASS" || (e.result === "PENDING" && issue.priority !== "P2"))
