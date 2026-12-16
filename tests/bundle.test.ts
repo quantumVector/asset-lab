@@ -786,6 +786,67 @@ test("R005-01: влитая ветка не наследовала отказ", 
   assert.throws(() => bindings(repo, log, a, files), /уже существовало/);
 });
 
+for (const remove of [false, true]) {
+  test("R005-08: PNG и бинарное доказательство " + (remove ? "удалены" : "сохранены"), (t) => {
+    const repo = temp(t);
+    const { root, events, first, log, git, publish } = synthetic(repo);
+    const { a, files } = inspectBundle(root);
+    const png = "docs/reviews/front.png", data = "docs/reviews/raw.bin";
+    put(join(repo, png), image());
+    put(join(repo, data), Buffer.concat([Buffer.alloc(1024 * 1024, 0xff), Buffer.from("assetlab-review")]));
+    git("add", png, data);
+    const open = { id: "S-1", priority: "P1", status: "OPEN", note: "Размер" };
+    const prior = remove ? publish("R02", "FAIL", [open]) : publish("R02", "PASS");
+    for (const path of [png, data]) prior.evidence[path] = sha(readFileSync(join(repo, path)));
+    if (remove) git("rm", png, data);
+    const next = remove ? publish("R03", "PASS", [{ ...open, status: "CLOSED" }]) : publish("R03", "FAIL", [open]);
+    function check(row: typeof prior) {
+      put(log, JSON.stringify({ ...events, events: [first, row, next] }));
+      return bindings(repo, log, a, files);
+    }
+    const result = check(prior);
+    assert.equal(result.latest.Technical, remove ? "PASS" : "FAIL");
+    for (const path of [png, data]) {
+      assert(result.verified.some((v) => v.path === path && v.commit === prior.reviewCommit && v.sha256 === prior.evidence[path]));
+      const evidence = { ...prior.evidence, [path]: sha("подмена") };
+      assert.throws(() => check({ ...prior, evidence }), /Доказательство/);
+    }
+  });
+}
+
+test("R005-08: неверный UTF-8 в тексте при верном SHA-256 заключения", (t) => {
+  const repo = temp(t);
+  const { root, events, first, log, git, snapshot, publish } = synthetic(repo);
+  const { a, files } = inspectBundle(root);
+  const row = publish("R02", "PASS");
+  const path = Object.keys(row.evidence)[0];
+  const bytes = Buffer.concat([readFileSync(join(repo, path)), Buffer.from([0xff])]);
+  put(join(repo, path), bytes);
+  git("add", path);
+  const reviewCommit = snapshot();
+  const broken = { ...row, reviewCommit, evidence: { [path]: sha(bytes) },
+    reportUrl: row.reportUrl.replace(row.reviewCommit, reviewCommit) };
+  put(log, JSON.stringify({ ...events, events: [first, broken] }));
+  assert.throws(() => bindings(repo, log, a, files), { code: "ERR_ENCODING_INVALID_ENCODED_DATA" });
+});
+
+test("R005-08/R005-01: рядом с PNG был удалённый блок без заголовка и расширения", (t) => {
+  const repo = temp(t);
+  const { root, events, first, log, git, publish } = synthetic(repo);
+  const { a, files } = inspectBundle(root);
+  const draft = "docs/reviews/draft", png = "docs/reviews/front.png";
+  put(join(repo, png), image());
+  git("add", png);
+  const closed = { id: "S-1", priority: "P1", status: "CLOSED", note: "Измерено" };
+  publish("R03", "PASS", [closed], (s) => "\uFEFF" + blockFirst(s).split("\n\n")[0]
+    .replaceAll("```", "~~~~").replaceAll("\n", "\r"), draft);
+  git("rm", draft);
+  const fail = publish("R02", "FAIL", [{ id: "S-1", priority: "P1", status: "OPEN", note: "Размер" }]);
+  const copy = publish("R03", "PASS", [closed]);
+  put(log, JSON.stringify({ ...events, events: [first, fail, copy] }));
+  assert.throws(() => bindings(repo, log, a, files), /Решение уже существовало/);
+});
+
 function blockFirst(s: string) {
   const [title, heading, block] = s.trimEnd().split("\n\n");
   return [block, title, heading, ""].join("\n\n");

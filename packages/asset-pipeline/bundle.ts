@@ -141,7 +141,11 @@ export function bindings(repo: string, ledger: string, a: Asset, files: Record<s
   assert.equal(first.glbSha256, files[a.paths.glb], "GLB в журнале");
   assert.equal(first.revision, a.revision);
   const git = (...args: string[]) =>
-    execFileSync("git", ["--no-replace-objects", ...args], { cwd: resolve(repo), stdio: ["ignore", "pipe", "pipe"] });
+    execFileSync("git", ["--no-replace-objects", ...args], {
+      cwd: resolve(repo), stdio: ["ignore", "pipe", "pipe"],
+      // Вложения в evidence и истории могут превышать стандартный лимит stdout в 1 МиБ.
+      ...((args[0] === "show" || args[1] === "blob") && { maxBuffer: Infinity }),
+    });
   const revision = (commit: string, descendant: string) => {
     assert.equal(git("cat-file", "-t", commit).toString().trim(), "commit", commit);
     git("merge-base", "--is-ancestor", commit, descendant);

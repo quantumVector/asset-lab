@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { isUtf8 } from "node:buffer";
 import { isDeepStrictEqual } from "node:util";
 import { parseJson } from "./json.ts";
 import type { Review } from "../asset-schema/index.ts";
@@ -105,6 +106,10 @@ export function verifyHistory(
   const expected = identity(decision);
   for (const id of blobs) {
     const bytes = git("cat-file", "blob", id);
+    // В истории ищем блоки в любом текстовом файле, независимо от имени.
+    // Байты вложения могут содержать даже саму метку. Отчёт события
+    // всегда проходит строгий readVerdict в verifyVerdict без этого фильтра.
+    if (!bytes.includes("assetlab-review") || !isUtf8(bytes)) continue;
     const { blocks } = readVerdict(bytes);
     for (const block of blocks) {
       if ("value" in block)
