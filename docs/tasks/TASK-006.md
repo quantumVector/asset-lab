@@ -1,6 +1,6 @@
 # TASK-006 · Web Platform Technical Foundation
 
-17 декабря 2026 · Implementation · **READY FOR REVIEW** · Codex, Senior Frontend Engineer / Software Architect, сеанс web-006. Ветка `feat/web-platform-foundation` от `main` `e26bbd3650a656f57199ad4a3b01839a5ba4116f`.
+17 декабря 2026 · Approval · **APPROVED** · Codex, Senior Frontend Engineer / Software Architect, сеанс web-006. Ветка `feat/web-platform-foundation` от `main` `e26bbd3650a656f57199ad4a3b01839a5ba4116f`.
 
 ## Постановка до реализации
 
@@ -52,3 +52,9 @@
 У v001 сохранены SHA-256 манифеста `1051cc65fe1e4f2c9d6f02b8f6dcfd1624a1429a301a9bcf79564c61a58c97c5` и GLB `31a2b71eafaf73784ff1c6d8f040bb7b197542f276c5a264265ebb410513da16`. Журнал `27c436953a342f6f86e6cb91ee72e03a97d87606bafeacfa0ca7763cd8a841a4`. Сцена, воспроизведение Blender и измеритель геометрии вне изменения. Новых заключений по модели нет. Artistic PASS, Technical PENDING (R004-T01, P2, решение пользователя о правах), Web PENDING до сквозной проверки в согласованном окружении.
 
 Ограничения — Node-проба Vitest сообщает предупреждение THREE_CJS_DEPRECATED из пути загрузки зависимостей через require. Веб-приложение использует ESM. Перед интеграцией 3D проверить обновления зависимостей и исполнение в браузере. Условия производительности требуют согласования. Кандидаты и решения проверялись на синтетических данных. Публикация и TASK-007 не выполнялись.
+
+## APPROVAL-006
+
+17 декабря 2026 года пользователь утвердил техническую основу веб-платформы TASK-006 на ревизии `957561b98d19c3910b512913d9c96b6a9c814495`. Основание — независимое [REVIEW-006](../reviews/REVIEW-006.md), F01–F11, 11/11 PASS. Коммит `a8a31db` добавил только отчёт.
+
+Утверждение не распространяется на модель и публикацию. Для `wooden-crate-a/v001` сохраняются IN_REVIEW, Technical PENDING, Artistic PASS и Web PENDING.

@@ -1,6 +1,6 @@
 # Состояние AssetLab
 
-**17 декабря 2026 · TASK-005 и TASK-005-FIX-01–05 — APPROVED · TASK-006 — READY FOR REVIEW**
+**17 декабря 2026 · TASK-005 и TASK-005-FIX-01–05 — APPROVED · TASK-006 — APPROVED**
 
 Пользователь утвердил [завершение производства](tasks/TASK-003.md#approval-003) и [результаты независимого ревью](tasks/TASK-004.md#approval-004). Ассет `wooden-crate-a/v001` остаётся **IN_REVIEW**. Модель не утверждена, публикация не разрешена.
 
@@ -16,7 +16,11 @@
 
 ## Текущая передача
 
-Пользователь утвердил [TASK-005 и пять исправлений](tasks/TASK-005.md#approval-005). [REVIEW-005-R6](reviews/REVIEW-005-R6.md) подтвердил 14/14 критериев на `5329d7c`. R005-01–08 закрыты. [TASK-006](tasks/TASK-006.md) передана на независимое ревью FULL. Реализация `ceaa2b8` в `feat/web-platform-foundation`, [инструкция и матрица](WEB.md). Сборка `f0f012d451ad` содержит пустой публичный индекс. Самопроверка включает 117 тестов производства, 26 Vitest и 10 Playwright. Web модели остаётся PENDING, TASK-007 не начата.
+Пользователь утвердил [TASK-005 и пять исправлений](tasks/TASK-005.md#approval-005). [REVIEW-005-R6](reviews/REVIEW-005-R6.md) подтвердил 14/14 критериев на `5329d7c`. R005-01–08 закрыты.
+
+Пользователь утвердил [TASK-006](tasks/TASK-006.md#approval-006) по итогам [REVIEW-006](reviews/REVIEW-006.md) на `957561b` (FULL, 11/11 PASS). Реализация `ceaa2b8` в `feat/web-platform-foundation`, [инструкция и матрица](WEB.md). Сборка `f0f012d451ad` содержит пустой публичный индекс. Самопроверка включает 117 тестов производства, 26 Vitest и 10 Playwright.
+
+Следующий этап по [плану](ROADMAP.md) — DESIGN-001 · Web Visual Design System перед TASK-007. Пользователь выбрал визуальное направление **Minimal Fantasy**. Оба этапа ещё не начаты.
 
 ## Передача ассета
 
