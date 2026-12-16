@@ -174,7 +174,7 @@ export function bindings(repo: string, ledger: string, a: Asset, files: Record<s
       const measured = sha(bytes);
       assert.equal(measured, expected, "Доказательство " + path);
       if (e.type === "GATE_REVIEW" && path === reportPath(e)) {
-        const decision = verifyVerdict(e, new TextDecoder("utf-8", { fatal: true }).decode(bytes), measured);
+        const decision = verifyVerdict(e, bytes, measured);
         const previous = prior.get(e.gate);
         if (previous) verifyHistory(git, previous, e.reviewCommit, path, decision);
         prior.set(e.gate, e.reviewCommit);

@@ -648,6 +648,27 @@ test("R005-04: одинаковые инварианты metrics и blenderRepor
     [1, [3, 3, 2, 2]], [1, [4, 6, 2, 2]], [1, [6, 7, 3, 3]], [3, [9, 9, 4, 4]], [1, [4.5, 5, 2, 2]],
   ] as const) check([...counts], parts, false);
 
+  for (const k of [2, 3, 6, 13, 67]) {
+    check([6*k, 8*k+1, 2*k+1, 12*k], k, false); // B=0, F<3K
+    check([11*k+1, 12*k, 6*k, 12*k], k, false); // B=0, E−V<K
+    for (const c of [1, k-1, k]) {
+      const o = k - c;
+      // Замкнутые пары треугольников с четырёхугольником и одиночные треугольники.
+      check([4*c+3*o, 5*c+3*o, 3*c+o, 4*c+o], k, true);
+      // Тетраэдры и открытые детали, в том числе граница с остатком B mod 3.
+      for (const r of o ? [0, 1, 2] : [0]) {
+        const v = 4*c+3*o+r, e = 6*c+3*o+r, f = 4*c+o, t = f+r;
+        check([v, e, f, t], k, true);
+        check([e-c+1, e, f, t], k, false);
+        check([v, e, 3*c+o-1, t+2*(c+1)], k, false);
+      }
+    }
+  }
+  for (const [k, row] of [
+    [67, [2864, 2865, 135, 5460]], [67, [2864, 2866, 135, 5459]], [3, [48, 49, 7, 84]],
+    [1, [4, 6, 2, 3]], [1, [5, 10, 4, 4]], [2, [7, 9, 4, 6]], [2, [8, 11, 4, 10]],
+  ] as const) check([...row], k, false);
+
   for (const n of [3, 4, 5, 12, 128]) {
     // Открытый веер, замкнутая бипирамида, два n-угольника с общим ребром.
     check([n + 1, 2 * n, n, n], 1, true);
@@ -765,6 +786,62 @@ test("R005-01: влитая ветка не наследовала отказ", 
   assert.throws(() => bindings(repo, log, a, files), /уже существовало/);
 });
 
+function blockFirst(s: string) {
+  const [title, heading, block] = s.trimEnd().split("\n\n");
+  return [block, title, heading, ""].join("\n\n");
+}
+
+const formats: [string, (s: string) => string][] = [
+  ["BOM перед блоком", (s) => "\uFEFF" + s],
+  ["CRLF", (s) => s.replaceAll("\n", "\r\n")],
+  ["CR", (s) => s.replaceAll("\n", "\r")],
+  ["BOM, отступы и длинная ограда", (s) => "\uFEFF" + s
+    .replace("```assetlab-review", "   ~~~~ \tassetlab-review  ").replace("```", " ~~~~~\t")
+    .replace("Quality Gate", "Quality\tGate").replaceAll("\n", "\r\n")],
+  ["поля, пробелы и escape", (s) => s.replace(/^\{.+\}$/m, (row) =>
+    JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(row)).reverse()), null, 2)
+      .replace('"status"', '"st\\u0061tus"'))],
+  ["порядок разделов", (s) => s.slice(s.indexOf("# REVIEW")) + s.slice(0, s.indexOf("# REVIEW"))],
+];
+
+for (const [label, format] of formats) {
+  test("R005-01: одно решение в Git — " + label, (t) => {
+    const repo = temp(t);
+    const { root, events, first, log, publish } = synthetic(repo);
+    const { a, files } = inspectBundle(root);
+    function check(...rows: object[]) {
+      put(log, JSON.stringify({ ...events, events: [first, ...rows] }));
+      return bindings(repo, log, a, files).latest.Technical;
+    }
+    const open = { id: "S-1", priority: "P1", status: "OPEN", note: "Размер" };
+    const closed = { ...open, status: "CLOSED", note: "Измерено" };
+    const prior = publish("R03", "PASS", [closed], (s) => format(blockFirst(s)));
+    const fail = publish("R02", "FAIL", [open]);
+    const copy = publish("R03", "PASS", [closed], blockFirst);
+    assert.notDeepEqual(prior.evidence, copy.evidence);
+    assert.equal(check(prior), "PASS");
+    assert.equal(check(copy), "PASS");
+    assert.throws(() => check(fail, copy), /Решение уже существовало/);
+    const fresh = publish("R03", "PASS", [{ ...closed, note: "После исправления измерено 1 м" }]);
+    assert.equal(check(fail, fresh), "PASS");
+  });
+}
+
+test("R005-01: порядок замечаний задан событием, перестановка не обновляет решение", (t) => {
+  const repo = temp(t);
+  const { root, events, first, log, publish } = synthetic(repo);
+  const { a, files } = inspectBundle(root);
+  const closed = ["S-1", "S-2"].map((id) => ({ id, priority: "P1", status: "CLOSED", note: "Измерено" }));
+  publish("R03", "PASS", closed);
+  const fail = publish("R02", "FAIL", closed.map((issue) => ({ ...issue, status: "OPEN" })));
+  const reordered = publish("R03", "PASS", closed.toReversed());
+  const check = () => bindings(repo, log, a, files);
+  put(log, JSON.stringify({ ...events, events: [first, { ...reordered, issues: closed }] }));
+  assert.throws(check, /Содержание/);
+  put(log, JSON.stringify({ ...events, events: [first, fail, reordered] }));
+  assert.throws(check, /Решение уже существовало/);
+});
+
 test("R005-01: неоднозначные ключи в журнале и заключении, заголовки и блоки", (t) => {
   const repo = temp(t);
   const { root, events, first, log, publish } = synthetic(repo);
@@ -779,6 +856,13 @@ test("R005-01: неоднозначные ключи в журнале и зак
     [(s: string) => s.replace('"result":', '"result":"FAIL","result":'), /Повтор ключа/],
     [(s: string) => " **Technical Quality Gate · FAIL** · R02\n" + s, /одно заключение/],
     [(s: string) => "\t**Web Quality Gate · PENDING** · R05\n" + s, /одно заключение/],
+    [(s: string) => s.replace(" · R02", " · R02  **Technical Quality Gate · FAIL** · R02"), /одно заключение/],
+    [(s: string) => s.replace(" · R02", " · R02 · FAIL"), /Заголовок/],
+    [(s: string) => s + s.split("\n").slice(4, 7).map((line) => "> " + line).join("\n")
+      .replace('"PASS"', '"FAIL"').replace('"CLOSED"', '"OPEN"'), /один блок/],
+    [(s: string) => s.replace("```assetlab-review", "> ```assetlab-review"), /один блок/],
+    [(s: string) => s + "  > > ~~~~ assetlab-review\n> > {}\n> > ~~~~", /один блок/],
+    [(s: string) => s.replace("```assetlab-review", "````assetlab-review"), /один блок/],
     [(s: string) => s + "  ~~~assetlab-review\n{}\n  ~~~\n", /один блок/],
   ] as const) {
     const row = publish("R02", "PASS", [issue], edit);

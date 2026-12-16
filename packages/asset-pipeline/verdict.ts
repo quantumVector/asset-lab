@@ -10,14 +10,44 @@ const historical = new Set([
   "b6681eed4a98555450a3f62a28049591449c2731d66d04d59a2e8ce98e04c8b4",
 ]);
 
-const block = /^```assetlab-review\n([\s\S]*?)\n```$/gm;
+// Сначала извлекаем все объявления из одних и тех же байтов. Проверять
+// единственность нужно у события. В истории важен каждый прежний блок,
+// даже если у черновика нет заголовка или рядом есть другое решение.
+function readVerdict(bytes: Uint8Array) {
+  const document = new TextDecoder("utf-8", { fatal: true }).decode(bytes).replace(/\r\n?/g, "\n");
+  const lines = document.split("\n");
+  const declarations = document.match(/Quality\s+Gate\s*·/gi) ?? [];
+  const heading = lines.find((line) => /Quality\s+Gate\s*·/i.test(line));
+  // Считаем метки независимо от позиции, включая цитаты, списки и отступы.
+  const markers = document.match(/(?:`{3,}|~{3,})[^\S\n]*assetlab-review\b/gi) ?? [];
+  const blocks: ({ value: unknown } | { error: SyntaxError })[] = [];
+  let start = 0;
+  let fence = "";
+  for (const [i, line] of lines.entries()) {
+    const open = /^ {0,3}(`{3,}|~{3,})[ \t]*assetlab-review[ \t]*$/.exec(line);
+    if (open) {
+      start = i + 1;
+      fence = open[1];
+    } else if (fence && /^ {0,3}(`{3,}|~{3,})[ \t]*$/.exec(line)?.[1].startsWith(fence)) {
+      try {
+        blocks.push({ value: parseJson(lines.slice(start, i).join("\n")) });
+      } catch (error) {
+        if (!(error instanceof SyntaxError)) throw error;
+        blocks.push({ error });
+      }
+      fence = "";
+    }
+  }
+  return { document, heading, declarations, markers, blocks };
+}
 
-export function verifyVerdict(e: Review, document: string, digest: string) {
-  // Сначала считаем и нестандартно оформленные объявления, затем проверяем формат.
-  const headings = document.split(/\r?\n/).filter((line) => /Quality\s+Gate\s*·/i.test(line));
-  assert.equal(headings.length, 1, "Требуется одно заключение Quality Gate");
-  const heading = headings[0].trimStart().match(/^\*\*(\w+) Quality Gate · (\w+)\*\* · (?:[^·\n]+ · )?(R\d+)\b/);
-  assert.deepEqual(heading?.slice(1), [e.gate, e.result, e.round], "Заголовок заключения");
+export function verifyVerdict(e: Review, bytes: Uint8Array, digest: string) {
+  const { document, heading, declarations, markers, blocks } = readVerdict(bytes);
+  assert.equal(declarations.length, 1, "Требуется одно заключение Quality Gate");
+  const pattern = historical.has(digest)
+    ? /^\*\*(\w+) Quality Gate · (\w+)\*\* · [^·\n]+ · (R\d+) · .+$/
+    : /^ {0,3}\*\*(\w+)[ \t]+Quality[ \t]+Gate[ \t]*·[ \t]*(\w+)\*\*[ \t]*·[ \t]*(R\d+)[ \t]*$/;
+  assert.deepEqual(heading?.match(pattern)?.slice(1), [e.gate, e.result, e.round], "Заголовок заключения");
 
   const { submissionEventId, assetId, assetVersion, revision, assetSha256, glbSha256,
     reviewedCommit, criteria, gate, round, reviewer, result, issues, targetBuild, webLoadedSha256 } = e;
@@ -33,16 +63,23 @@ export function verifyVerdict(e: Review, document: string, digest: string) {
     return;
   }
 
-  const markers = document.match(/^[^\S\n]*(?:`{3,}|~{3,})[ \t]*assetlab-review\b/gmi);
-  const blocks = [...document.matchAll(block)];
-  assert(markers?.length === 1 && blocks.length === 1, "Требуется один блок assetlab-review");
+  assert(markers.length === 1 && blocks.length === 1, "Требуется один блок assetlab-review");
+  if ("error" in blocks[0]) throw blocks[0].error;
   const decision = {
     submissionEventId, assetId, assetVersion, revision, assetSha256, glbSha256,
     reviewedCommit, criteria, gate, round, reviewer, result, issues,
     ...(gate === "Web" ? { targetBuild, webLoadedSha256 } : {}),
   };
-  assert.deepEqual(parseJson(blocks[0][1]), decision, "Содержание заключения расходится с событием");
+  assert.deepEqual(blocks[0].value, decision, "Содержание заключения расходится с событием");
   return decision;
+}
+
+// Текущий отчёт обязан в точности совпасть с журналом. Для поиска повтора
+// перестановка замечаний с теми же ID тоже не создаёт нового решения.
+function identity(value: unknown) {
+  if (!value || typeof value !== "object" || !("issues" in value) || !Array.isArray(value.issues) ||
+      !value.issues.every((issue) => typeof issue?.id === "string")) return value;
+  return { ...value, issues: value.issues.toSorted((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0) };
 }
 
 // Все родители на границе диапазона — прежний раунд и влитые ветки,
@@ -65,12 +102,13 @@ export function verifyHistory(
     "--no-renames", ...before, "--", "docs/reviews/");
   const blobs = new Set<string>();
   for (const [, id] of changes.toString().matchAll(/^:\d+ 100\d+ \w+ (\w+) /gm)) blobs.add(id);
+  const expected = identity(decision);
   for (const id of blobs) {
-    const text = git("cat-file", "blob", id).toString();
-    for (const [, json] of text.matchAll(block)) {
-      let prior;
-      try { prior = parseJson(json); } catch { continue; }
-      assert(!isDeepStrictEqual(decision, prior), "Решение уже существовало до предыдущей проверки");
+    const bytes = git("cat-file", "blob", id);
+    const { blocks } = readVerdict(bytes);
+    for (const block of blocks) {
+      if ("value" in block)
+        assert(!isDeepStrictEqual(expected, identity(block.value)), "Решение уже существовало до предыдущей проверки");
     }
   }
 }
