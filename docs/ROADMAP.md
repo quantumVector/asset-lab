@@ -13,9 +13,9 @@
 | PROCESS-001 | Agent Context & Token Efficiency | APPROVED | [APPROVAL-PROCESS-001](tasks/PROCESS-001.md#approval-process-001) · Принят протокол ревью и передачи. Эффективность предстоит измерить |
 | TASK-005 и TASK-005-FIX-01–05 | Reusable Asset Production Pipeline | APPROVED | [APPROVAL-005](tasks/TASK-005.md#approval-005) · [REVIEW-005-R6](reviews/REVIEW-005-R6.md) · 14/14 PASS · [Критерии этапа](#ожидаемые-результаты-task-005) |
 | TASK-006 | Web Platform Technical Foundation | APPROVED | [APPROVAL-006](tasks/TASK-006.md#approval-006) · [REVIEW-006](reviews/REVIEW-006.md) · 11/11 PASS · [Совместимость, стенд и проверка каталога](WEB.md) |
-| DESIGN-001 | Web Visual Design System | PLANNED | Следующий этап перед TASK-007. Пользователь выбрал направление **Minimal Fantasy** |
-| TASK-007 | Asset Viewer | PLANNED | Интерактивный просмотр кандидата и первые доказательства для Web |
-| TASK-008 | Asset Gallery | PLANNED | Галерея, переход к версии ассета, сквозная проверка Web и решение о приёмке модели |
+| DESIGN-001 | Web Visual Design System | READY FOR REVIEW | [Developer Minimalism](tasks/DESIGN-001.md) · независимое ревью спецификации перед TASK-007 |
+| TASK-007 | Asset Viewer | PLANNED | [Модальный просмотр](design/COMPONENTS.md) кандидата и первые доказательства для Web |
+| TASK-008 | Asset Gallery | PLANNED | [Каталог RU/EN](design/INTERACTIONS.md), переход к версии ассета, сквозная проверка Web и решение о приёмке модели |
 | TASK-009 | Public Deployment | PLANNED | Разрешение пользователя на конкретный выпуск, публикация, проверка и готовность к откату |
 
 Каждый следующий этап требует отдельной постановки. Если инструмент из TASK-005 меняет файл переданного комплекта, новая версия проходит все три проверки. Исправление только сайта требует проверки Web новой сборки с тем же комплектом по [таблице переходов](QUALITY_GATES.md#переходы-и-повторная-приёмка). Публикация требует трёх актуальных PASS, утверждения модели и отдельного разрешения пользователя.

@@ -1,0 +1,61 @@
+/* DESIGN-001 · справочник для ревью, без подключения к приложению */
+:root {
+  --font-ui: Inter, system-ui, sans-serif;
+  --font-data: "Geist Mono", ui-monospace, monospace;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --radius-control: 8px;
+  --radius-card: 13px;
+  --radius-dialog: 15px;
+  --width-page: min(92%, 1480px);
+  --width-dialog: min(92vw, 940px);
+  --target: 40px;
+  --transition: 160ms ease-out;
+  --scrim: #060912ab;
+}
+
+:root, [data-mode="light"] {
+  color-scheme: light;
+  --page: #ffffff;
+  --surface: #ffffff;
+  --preview: #f4f5f7;
+  --hover: #edf0f3;
+  --selected: #e6ebef;
+  --text: #16191d;
+  --secondary: #545f69;
+  --divider: #e0e4e9;
+  --control-border: #757e87;
+  --accent: #096749;
+  --on-accent: #ffffff;
+  --error: #a02632;
+  --focus: var(--accent);
+}
+
+[data-mode="dark"] {
+  color-scheme: dark;
+  --page: #101114;
+  --surface: #1a1b20;
+  --preview: #212329;
+  --hover: #292c33;
+  --selected: #30333b;
+  --text: #f1f3f6;
+  --secondary: #a0a6b1;
+  --divider: #303239;
+  --control-border: #858d99;
+  --accent: #8fefc8;
+  --on-accent: #12271d;
+  --error: #ff959c;
+  --focus: var(--accent);
+}
+
+@media (pointer: coarse) {
+  :root { --target: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --transition: 0s linear; }
+}
