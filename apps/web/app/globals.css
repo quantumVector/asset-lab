@@ -122,7 +122,7 @@ button[aria-pressed=true] {
   position: relative; background: var(--preview); height: clamp(170px, 60dvh, 570px);
   display: grid; place-items: center;
 }
-.viewer:not([data-mode-view=normal]) .viewer-stage { flex-grow: 1; }
+.viewer[data-mode-view=window] .viewer-stage, .viewer-container:fullscreen .viewer-stage { flex-grow: 1; }
 .viewport, .viewport canvas, .viewer-stage img {
   position: absolute; inset: 0; width: 100% !important; height: 100% !important; object-fit: contain;
 }

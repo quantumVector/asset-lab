@@ -9,6 +9,7 @@ import {
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { initial, type View } from "./model";
+import { perspective } from "./projection";
 
 extend({ OrthographicCamera: Camera, Group, DirectionalLight, Mesh, PlaneGeometry, ShadowMaterial });
 
@@ -48,6 +49,7 @@ function environment(gl: WebGLRenderer) {
 
 type Session = {
   model: Group; resources: ReturnType<typeof inventory>; centre: Vector3; floorY: number; lightTarget: Object3D; diameter: number;
+  perspective: ReturnType<typeof perspective>;
   view: View; fit: [number, number]; signal: AbortSignal; ready: () => void; fail: () => void;
 };
 
@@ -57,14 +59,15 @@ function Studio({ session }: { session: Session }) {
   const first = useRef(true);
   const { diameter: d, centre, model, fit } = session;
   useFrame(({ gl, scene, size }) => {
-    const eye = camera.current;
+    const eye = session.perspective?.camera ?? camera.current;
     if (!eye || session.signal.aborted) return;
     try {
       const { azimuth, elevation, zoom, wire } = session.view;
       const radians = Math.PI / 180;
-      eye.position.setFromSphericalCoords(3 * d, (90 - elevation) * radians, azimuth * radians).add(centre);
+      const distance = session.perspective?.fit(size.width / size.height) ?? 3 * d;
+      eye.position.setFromSphericalCoords(distance, (90 - elevation) * radians, azimuth * radians).add(centre);
       eye.lookAt(centre);
-      eye.zoom = .8 * Math.min(size.width / fit[0], size.height / fit[1]) * zoom;
+      eye.zoom = session.perspective ? zoom : .8 * Math.min(size.width / fit[0], size.height / fit[1]) * zoom;
       eye.updateProjectionMatrix();
       for (const m of session.resources.materials) {
         if (m instanceof MeshStandardMaterial) m.wireframe = wire;
@@ -75,7 +78,8 @@ function Studio({ session }: { session: Session }) {
       const { render, memory } = gl.info;
       gl.domElement.dispatchEvent(new CustomEvent("assetlab-frame", { bubbles: true, detail: {
         ...session.view, ...memory, calls: render.calls, triangles: render.triangles,
-        pixelsPerUnit: eye.zoom, dpr: gl.getPixelRatio(),
+        fov: session.perspective?.camera.fov ?? null, distance, dpr: gl.getPixelRatio(),
+        pixelsPerUnit: size.height * eye.projectionMatrix.elements[5] / (session.perspective ? 2 * distance : 2),
       }}));
       if (first.current) {
         first.current = false;
@@ -84,7 +88,7 @@ function Studio({ session }: { session: Session }) {
     } catch { session.fail(); }
   }, 1);
   return <>
-    <OrthographicCamera ref={camera} manual near={d * .01} far={d * 10} />
+    {!session.perspective && <OrthographicCamera ref={camera} manual near={d * .01} far={d * 10} />}
     <directionalLight target={session.lightTarget}
       position={[centre.x - .27 * d, centre.y + 1.1 * d, centre.z + .39 * d]} intensity={1.95} castShadow
       shadow-mapSize={[1024, 1024]} shadow-radius={10} shadow-normalBias={.001 * d}
@@ -115,7 +119,8 @@ export async function mount(canvas: HTMLCanvasElement, buffer: ArrayBuffer, sign
 
   const bounds = new Box3().setFromObject(model, true);
   const centre = bounds.getCenter(new Vector3());
-  const { x, y, z } = bounds.getSize(new Vector3());
+  const dimensions = bounds.getSize(new Vector3());
+  const { x, y, z } = dimensions;
   const diameter = Math.hypot(x, y, z);
   if (!diameter || !Number.isFinite(diameter)) throw new Error("bounds");
   const a = initial.azimuth * Math.PI / 180, e = initial.elevation * Math.PI / 180;
@@ -124,6 +129,7 @@ export async function mount(canvas: HTMLCanvasElement, buffer: ArrayBuffer, sign
   lightTarget.updateMatrixWorld();
   const session: Session = {
     model, centre, diameter, resources, lightTarget, floorY: bounds.min.y, view: initial, signal, ready, fail,
+    perspective: perspective(new URLSearchParams(location.search).get("fov"), dimensions),
     fit: [x * Math.cos(a) + z * Math.sin(a),
       y * Math.cos(e) + (x * Math.sin(a) + z * Math.cos(a)) * Math.sin(e)],
   };

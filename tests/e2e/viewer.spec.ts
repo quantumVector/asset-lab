@@ -204,3 +204,97 @@ test("выполняющийся запрос и поздний отказ по�
   await ready(page);
   await expect(page.locator("dialog")).toHaveAttribute("data-mode-view", "normal");
 });
+
+test("Escape передан диалогу при активном fullscreen, автоповтор и второй Escape", async ({ page }) => {
+  const { open } = await stand(page);
+  await open.click();
+  await ready(page);
+  await page.getByTitle("На весь экран").click();
+  await expect(page.locator(".viewer-container:fullscreen")).toHaveCount(1);
+  await page.locator(".viewport").focus();
+  await page.keyboard.down("Escape");
+  await expect(page.locator(":fullscreen")).toHaveCount(0);
+  await expect(page.getByTitle("На весь экран")).toBeFocused();
+  await page.keyboard.down("Escape");
+  await page.keyboard.up("Escape");
+  await expect(page.locator("dialog:modal")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(open).toBeFocused();
+});
+
+test("системный выход без keydown и cancel, новое нажатие закрывает", async ({ page }) => {
+  const { open } = await stand(page);
+  await open.click();
+  await ready(page);
+  await page.getByTitle("На весь экран").click();
+  await expect(page.getByTitle("Свернуть")).toBeVisible();
+  await page.locator(".viewport").focus();
+  await page.evaluate(() => document.exitFullscreen());
+  await expect(page.getByTitle("На весь экран")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(open).toBeFocused();
+});
+
+test("сворачивание кнопкой не поглощает следующий запрос закрытия без keydown", async ({ page }) => {
+  const { open } = await stand(page);
+  await open.click();
+  await ready(page);
+  await page.getByTitle("На весь экран").click();
+  await page.getByTitle("Свернуть").click();
+  await expect(page.getByTitle("На весь экран")).toBeFocused();
+  await page.locator("dialog").evaluate(d => (d as HTMLDialogElement).requestClose());
+  await expect(open).toBeFocused();
+});
+
+test("после системного выхода keyup снимает защиту от cancel", async ({ page }) => {
+  const { open } = await stand(page);
+  await open.click();
+  await ready(page);
+  await page.getByTitle("На весь экран").click();
+  await expect(page.getByTitle("Свернуть")).toBeVisible();
+  await page.evaluate(async () => {
+    const changed = new Promise(resolve => document.addEventListener("fullscreenchange", resolve, { once: true }));
+    await document.exitFullscreen();
+    await changed;
+    document.dispatchEvent(new KeyboardEvent("keyup", { key: "Escape" }));
+    document.querySelector("dialog")!.requestClose();
+  });
+  await expect(open).toBeFocused();
+});
+
+test("сравнение FOV, вращение, resize, масштаб и сброс", async ({ page }) => {
+  const { open } = await stand(page);
+  await page.evaluate(() => history.replaceState(null, "", "?fov=30"));
+  await open.click();
+  await ready(page);
+  const first = await frame(page);
+  expect(first.fov).toBe(30);
+  await page.locator(".viewport").focus();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(() => frame(page)).toMatchObject({ azimuth: 42, distance: first.distance });
+  await page.keyboard.press("+");
+  await expect.poll(() => frame(page)).toMatchObject({ zoom: 1.18, distance: first.distance });
+  await page.setViewportSize({ width: 320, height: 1200 });
+  await expect.poll(async () => (await frame(page)).distance).not.toBe(first.distance);
+  await page.getByTitle("Сбросить").click();
+  await expect.poll(() => frame(page)).toMatchObject({ fov: 30, azimuth: 32, zoom: 1 });
+});
+
+test("системный выход без событий клавиатуры не оставляет consume навсегда", async ({ page }) => {
+  const { open } = await stand(page);
+  await open.click();
+  await ready(page);
+  await page.getByTitle("На весь экран").click();
+  await expect(page.getByTitle("Свернуть")).toBeVisible();
+  await page.evaluate(async () => {
+    const expired = new Promise<void>(resolve => {
+      document.addEventListener("assetlab-dialog", e => {
+        if ((e as CustomEvent).detail.reason === "expired") resolve();
+      });
+    });
+    await document.exitFullscreen();
+    await expired;
+    document.querySelector("dialog")!.requestClose();
+  });
+  await expect(open).toBeFocused();
+});

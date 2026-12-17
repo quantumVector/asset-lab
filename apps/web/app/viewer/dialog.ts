@@ -20,26 +20,44 @@ export function useDialog(fallback: RefObject<HTMLElement | null>, onClose: () =
     html.style.overflow = "hidden";
     let current: Mode = "normal";
     let pending = false, closing = false, alive = true;
+    // Только системный выход может опередить cancel того же нажатия.
     let consume = false;
+    let guard: number | undefined;
+    let exiting = false;
     const native = () => document.fullscreenElement === panel;
+    function trace(reason: string) {
+      element.dispatchEvent(new CustomEvent("assetlab-dialog", { bubbles: true,
+        detail: { reason, current, consume, pending, closing } }));
+    }
+    function clearGuard() {
+      clearTimeout(guard);
+      consume = false;
+    }
     function change(next: Mode) {
       if (next === current) return;
       current = next;
       setMode(next);
       if (next === "normal" && !closing) button.focus();
+      trace("mode");
     }
     function sync() {
-      if (native()) change("native");
-      else if (current === "native") {
-        // Системный Escape может снять fullscreen до cancel и не дать keydown странице.
-        consume = true;
+      if (native()) {
+        clearGuard();
+        change("native");
+      } else if (current === "native") {
+        if (!exiting && !closing) {
+          consume = true;
+          // Браузер может забрать обе фазы клавиши. Не оставлять защиту на следующий запрос.
+          guard = window.setTimeout(() => { clearGuard(); trace("expired"); }, 250);
+        }
         change("normal");
       }
     }
     async function expand() {
       if (pending || closing) return;
+      clearGuard();
       if (current === "window") return change("normal");
-      const exiting = native();
+      exiting = native();
       pending = true;
       try {
         if (exiting) await document.exitFullscreen();
@@ -47,7 +65,7 @@ export function useDialog(fallback: RefObject<HTMLElement | null>, onClose: () =
         if (alive && !closing) sync();
       } catch {
         if (alive && !closing && !exiting && !native()) change("window");
-      } finally { pending = false; }
+      } finally { pending = exiting = false; }
     }
     async function dismiss() {
       if (closing) return;
@@ -59,12 +77,14 @@ export function useDialog(fallback: RefObject<HTMLElement | null>, onClose: () =
     }
     actions.current = { expand, dismiss };
 
+    function escape(event: KeyboardEvent) {
+      if (event.key !== "Escape" || event.altKey || event.metaKey || event.ctrlKey) return;
+      if (event.repeat) { event.preventDefault(); return; }
+      clearGuard();
+      trace(event.type);
+    }
     function keydown(event: KeyboardEvent) {
       if (event.altKey || event.metaKey || event.ctrlKey) return;
-      if (event.key === "Escape") {
-        if (event.repeat) { event.preventDefault(); return; }
-        consume = current !== "normal" || native();
-      }
       if (event.key !== "Tab") return;
       const controls = Array.from(element.querySelectorAll<HTMLElement>(
         'button:enabled, summary, [tabindex="0"], a[href]'));
@@ -77,9 +97,12 @@ export function useDialog(fallback: RefObject<HTMLElement | null>, onClose: () =
     function cancel(event: Event) {
       if (closing || consume || current !== "normal" || native()) {
         event.preventDefault();
-        if (current === "window") change("normal");
-        consume = false;
+        clearGuard();
+        // Если браузер передал запрос диалогу, он может сам не выйти из fullscreen.
+        if (!closing && native()) void expand();
+        else if (!closing) change("normal");
       } else closing = true;
+      trace("cancel");
     }
     const release = () => {
       html.style.overflow = overflow;
@@ -88,6 +111,8 @@ export function useDialog(fallback: RefObject<HTMLElement | null>, onClose: () =
     function finish() {
       if (!alive) return;
       alive = false;
+      clearGuard();
+      trace("close");
       release();
       onClose();
       requestAnimationFrame(() => {
@@ -98,6 +123,8 @@ export function useDialog(fallback: RefObject<HTMLElement | null>, onClose: () =
     element.addEventListener("cancel", cancel);
     element.addEventListener("close", finish);
     element.addEventListener("keydown", keydown);
+    document.addEventListener("keydown", escape, true);
+    document.addEventListener("keyup", escape, true);
     document.addEventListener("fullscreenchange", sync);
     element.showModal();
     close.current!.focus({ preventScroll: true });
@@ -107,6 +134,9 @@ export function useDialog(fallback: RefObject<HTMLElement | null>, onClose: () =
       element.removeEventListener("cancel", cancel);
       element.removeEventListener("close", finish);
       element.removeEventListener("keydown", keydown);
+      clearGuard();
+      document.removeEventListener("keydown", escape, true);
+      document.removeEventListener("keyup", escape, true);
       document.removeEventListener("fullscreenchange", sync);
     };
   }, [fallback, onClose]);
