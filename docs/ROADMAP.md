@@ -15,8 +15,8 @@
 | TASK-006 | Web Platform Technical Foundation | APPROVED | [APPROVAL-006](tasks/TASK-006.md#approval-006) · [REVIEW-006](reviews/REVIEW-006.md) · 11/11 PASS · [Совместимость, стенд и проверка каталога](WEB.md) |
 | DESIGN-001 | Web Visual Design System | APPROVED | [Developer Minimalism](tasks/DESIGN-001.md#approval-design-001) · [R02](reviews/DESIGN-001-R02.md), 5/5 PASS |
 | DESIGN-001-FIX-01 | Полный экран просмотра | APPROVED | [D001-01 закрыто](tasks/DESIGN-001-FIX-01.md#approval-design-001) |
-| TASK-007 | Asset Viewer | READY FOR REVIEW | [Локальный просмотрщик и измерения](tasks/TASK-007.md). Ожидаются независимое ревью и [физические Escape](WEB.md#два-физических-escape). Web PENDING |
-| TASK-008 | Asset Gallery | PLANNED | [Каталог RU/EN](design/INTERACTIONS.md), переход к версии ассета, сквозная проверка Web и решение о приёмке модели |
+| TASK-007 | Asset Viewer | APPROVED | [TASK-007 и FIX-01–03](tasks/TASK-007.md#approval-007), [R02](reviews/REVIEW-007-R02.md) — 10/10 PASS. Перспективная камера 30°. Web PENDING |
+| TASK-008 | Asset Gallery | READY TO START | [Каталог RU/EN](design/INTERACTIONS.md), переход к версии ассета, сквозная проверка Web и решение о приёмке модели. [R007-03](reviews/REVIEW-007-R02.md) (P3, неблокирующая) — устранить перекрытие рамки фокуса и подписи `summary` закреплённой навигацией. Проверить RU 320×560, текст 200%, обе темы. При прокрутке до последнего `dd` с фокусом на `summary` рамка и подпись видны целиком без боковой прокрутки |
 | TASK-009 | Public Deployment | PLANNED | Разрешение пользователя на конкретный выпуск, публикация, проверка и готовность к откату |
 
 Каждый следующий этап требует отдельной постановки. Если инструмент из TASK-005 меняет файл переданного комплекта, новая версия проходит все три проверки. Исправление только сайта требует проверки Web новой сборки с тем же комплектом по [таблице переходов](QUALITY_GATES.md#переходы-и-повторная-приёмка). Публикация требует трёх актуальных PASS, утверждения модели и отдельного разрешения пользователя.
