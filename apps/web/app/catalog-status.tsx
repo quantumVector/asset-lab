@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { catalogIndex, type CatalogIndex } from "@assetlab/asset-schema/catalog";
+import { Stand } from "./viewer/stand";
 import Loading from "./loading";
 
 export default function CatalogStatus() {
@@ -26,10 +27,10 @@ export default function CatalogStatus() {
   if (!index) return <Loading />;
   return (
     <>
-      <h1>{index.assets.length ? "Каталог готов" : "Каталог пуст"}</h1>
-      <p className="mt-5 text-lg">
-        {index.assets.length ? `Моделей в сборке — ${index.assets.length}.` : "В этой сборке пока нет моделей."}
-      </p>
+      {index.assets.length ? <Stand items={index.assets} /> : <>
+        <h1>Каталог пуст</h1>
+        <p className="mt-5 text-lg">В этой сборке пока нет моделей.</p>
+      </>}
       <p className="caption mt-12" title={index.buildId}>Сборка / {index.buildId.slice(0, 12)}</p>
     </>
   );

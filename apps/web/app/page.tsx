@@ -4,7 +4,6 @@ export default function Home() {
   return (
     <div className="grid items-center gap-10 md:grid-cols-[1.1fr_1fr]">
       <section>
-        <p className="caption mb-5">Библиотека моделей</p>
         <CatalogStatus />
       </section>
       <svg aria-hidden="true" className="diagram mx-auto w-full max-w-[min(100%,38vh)] md:max-w-none"

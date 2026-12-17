@@ -1,0 +1,206 @@
+import { expect, test, type Page } from "@playwright/test";
+import { fixture } from "../fixture.ts";
+import { image, sha } from "../synthetic.ts";
+
+async function stand(page: Page, count = 1, broken = false, missing = false) {
+  const bodies = [broken ? Buffer.from("error") : fixture().bytes(), fixture(false, 3).bytes()];
+  const assets = bodies.slice(0, count).map((data, i) => ({
+    id: "sample-" + i, version: "v001", title: "Образец " + i, description: "Тест", category: "crate",
+    attribution: "Test", license: null, assetSha256: sha("asset" + i), glbSha256: sha(data),
+    glb: `/catalog/sample-${i}/v001/sample-${i}.glb`, preview: `/catalog/sample-${i}/v001/sample-${i}.png`,
+    bytes: data.length, triangles: 2 - i, previewSha256: sha(image()),
+  }));
+  const glbs: string[] = [];
+  const urls: string[] = [];
+  page.on("request", r => {
+    urls.push(r.url());
+    if (r.url().endsWith(".glb")) glbs.push(r.url());
+  });
+  await page.route("**/catalog/index.json", r => r.fulfill({ json: { buildId: sha("build"), assets } }));
+  await page.route("**/*.png", r => missing ? r.abort() : r.fulfill({ body: image(), contentType: "image/png" }));
+  await page.route("**/*.glb", r => r.fulfill({ body: bodies[+r.request().url().includes("sample-1")] }));
+  await page.addInitScript(() => {
+    localStorage.setItem("assetlab-lang", "ru");
+    document.addEventListener("assetlab-frame", e => {
+      document.documentElement.dataset.frame = JSON.stringify((e as CustomEvent).detail);
+    });
+  });
+  await page.goto("/");
+  const open = page.locator(".action");
+  await expect(open).toBeVisible();
+  expect(glbs).toEqual([]);
+  return { open, glbs, bodies, urls };
+}
+const ready = (page: Page) => expect(page.locator(".viewport")).toHaveAttribute("data-state", "ready");
+const frame = (page: Page) => page.evaluate(() => JSON.parse(document.documentElement.dataset.frame!));
+
+test("камера, переключение, сведения и фокус", async ({ page }) => {
+  const { open } = await stand(page, 2);
+  await open.focus();
+  await page.keyboard.press("Enter");
+  await ready(page);
+  await expect(page.getByTitle("Закрыть")).toBeFocused();
+  await page.locator(".viewport").focus();
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("+");
+  await expect.poll(() => frame(page)).toMatchObject({ azimuth: 22, zoom: 1.18 });
+  await page.getByTitle("Сетка").click();
+  await page.getByTitle("Сбросить").click();
+  await expect.poll(() => frame(page)).toMatchObject({ azimuth: 32, zoom: 1, wire: true });
+  await page.keyboard.press("ArrowLeft");
+  await ready(page);
+  await expect(page.locator("h2")).toHaveText("Образец 1");
+  await expect(page.getByTitle("Сбросить")).toBeFocused();
+  await expect.poll(() => frame(page)).toMatchObject({ wire: false, zoom: 1 });
+  await page.getByTitle("Следующая модель").click();
+  await ready(page);
+  await expect(page.locator("h2")).toHaveText("Образец 0");
+  await page.locator("summary").click();
+  await expect(page.getByText("Не указана")).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(page.getByTitle("Предыдущая модель")).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(page.locator("summary")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(open).toBeFocused();
+});
+
+test("нет WebGL2 и превью, EN, тема, 320px и текст 200%", async ({ page }) => {
+  const { glbs, open } = await stand(page, 1, false, true);
+  await page.evaluate(() => Object.defineProperty(HTMLCanvasElement.prototype, "getContext", { value: () => null }));
+  await page.getByText("EN", { exact: true }).click();
+  await page.getByTitle("Dark mode").click();
+  await page.setViewportSize({ width: 320, height: 560 });
+  await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+  await open.click();
+  await expect(page.locator("dialog").getByRole("alert")).toContainText("3D unavailable");
+  await expect(page.getByText("Preview unavailable")).toBeVisible();
+  await expect(page.getByTitle("Previous model")).toBeDisabled();
+  await expect(page.getByTitle("Reset")).toBeDisabled();
+  expect(glbs).toHaveLength(0);
+  expect(await page.locator(".viewer-container").evaluate(e => e.scrollWidth <= e.clientWidth)).toBe(true);
+  await page.getByTitle("Close").click();
+  await expect(open).toBeFocused();
+});
+
+test("повреждённый GLB с верным хешем", async ({ page }) => {
+  const { open } = await stand(page, 1, true);
+  await open.click();
+  await expect(page.locator("dialog").getByRole("alert")).toContainText("Не удалось открыть модель");
+  await expect(page.locator("canvas")).toHaveCount(0);
+});
+
+test("сеть, несовпадение SHA того же размера, повтор, потеря контекста", async ({ page }) => {
+  const { open, bodies, glbs } = await stand(page);
+  await page.route("**/*.glb", r => r.fulfill({ body: Buffer.alloc(bodies[0].length) }), { times: 1 });
+  await page.route("**/*.glb", r => r.abort(), { times: 1 });
+  await open.click();
+  for (let i = 0; i < 2; i++) {
+    await expect(page.locator("dialog").getByRole("alert")).toContainText("Не удалось открыть модель");
+    await expect(page.locator("canvas")).toHaveCount(0);
+    await page.getByText("Повторить").click();
+  }
+  await ready(page);
+  await page.locator("canvas").evaluate(c => (c as HTMLCanvasElement).getContext("webgl2")!
+    .getExtension("WEBGL_lose_context")!.loseContext());
+  await expect(page.locator("dialog").getByRole("alert")).toContainText("Потеряно");
+  await page.getByText("Повторить").click();
+  await ready(page);
+  expect(glbs).toHaveLength(3);
+});
+
+test("закрытие и смена до ответа, запоздавшие байты", async ({ page }) => {
+  const { open } = await stand(page, 2);
+  let release!: () => void;
+  const delayed = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/sample-0.glb", async r => { await delayed; await r.fallback(); });
+  for (const title of ["Закрыть", "Следующая модель"]) {
+    const loading = page.waitForRequest("**/sample-0.glb");
+    await open.click();
+    await loading;
+    await expect(page.locator(".viewer-stage img")).toBeVisible();
+    await page.getByTitle(title).click();
+  }
+  await ready(page);
+  release();
+  await expect(page.locator("h2")).toHaveText("Образец 1");
+  await expect(page.locator("canvas")).toHaveCount(1);
+});
+
+for (const mode of ["native", "missing", "reject"]) {
+  test("fullscreen " + mode + " и возврат", async ({ page }) => {
+    const { open } = await stand(page);
+    if (mode !== "native") await page.evaluate(mode => {
+      Object.defineProperty(Element.prototype, "requestFullscreen", {
+        value: mode === "missing" ? undefined : () => Promise.reject(new Error()),
+      });
+    }, mode);
+    await page.evaluate(() => { document.body.style.minHeight = "150vh"; scrollTo(0, 120); });
+    await open.click();
+    const before = await page.evaluate(() => scrollY);
+    await page.getByTitle("На весь экран").click();
+    await expect(page.getByTitle("Свернуть")).toBeVisible();
+    expect(await page.evaluate(() => document.fullscreenElement?.className ?? null))
+      .toBe(mode === "native" ? "viewer-container" : null);
+    if (mode === "native") {
+      await page.evaluate(() => document.exitFullscreen());
+      await page.locator("dialog").evaluate(d => d.dispatchEvent(new Event("cancel", { cancelable: true })))
+        .then(result => expect(result).toBe(false));
+    } else await page.keyboard.press("Escape");
+    await expect(page.locator("dialog:modal")).toHaveCount(1);
+    await expect(page.getByTitle("На весь экран")).toBeFocused();
+    if (mode === "reject") await open.evaluate(e => e.remove());
+    await page.keyboard.press("Escape");
+    await expect(mode === "reject" ? page.locator("h1") : open).toBeFocused();
+    expect(await page.evaluate(() => scrollY)).toBe(before);
+  });
+}
+
+test("системный выход до cancel, отказ выхода, крест в fullscreen", async ({ page }) => {
+  const { open } = await stand(page);
+  await open.click();
+  await ready(page);
+  await page.getByTitle("На весь экран").click();
+  await expect(page.locator(".viewer-container:fullscreen")).toHaveCount(1);
+  await page.evaluate(() => {
+    Object.defineProperty(document, "exitFullscreen", {
+      configurable: true, value: () => Promise.reject(new Error("отказ")),
+    });
+  });
+  await page.getByTitle("Свернуть").click();
+  await expect(page.locator(".viewer-container:fullscreen")).toHaveCount(1);
+  await page.evaluate(async () => {
+    Reflect.deleteProperty(document, "exitFullscreen");
+    const changed = new Promise(resolve => document.addEventListener("fullscreenchange", resolve, { once: true }));
+    await document.exitFullscreen();
+    await changed;
+  });
+  expect(await page.locator("dialog").evaluate(d => d.dispatchEvent(new Event("cancel", { cancelable: true })))).toBe(false);
+  await expect(page.getByTitle("На весь экран")).toBeFocused();
+  await page.getByTitle("На весь экран").click();
+  await expect(page.locator(".viewer-container:fullscreen")).toHaveCount(1);
+  await page.getByTitle("Закрыть").click();
+  await expect(page.locator(":fullscreen")).toHaveCount(0);
+  await expect(open).toBeFocused();
+});
+
+test("выполняющийся запрос и поздний отказ после закрытия", async ({ page }) => {
+  const { open } = await stand(page);
+  await page.evaluate(() => {
+    let count = 0;
+    Element.prototype.requestFullscreen = () => new Promise((_, reject) => {
+      document.body.dataset.calls = String(++count);
+      document.addEventListener("finish-test", () => reject(new Error("отказ")), { once: true });
+    });
+  });
+  await open.click();
+  await ready(page);
+  await page.getByTitle("На весь экран").dblclick();
+  await expect(page.locator("body")).toHaveAttribute("data-calls", "1");
+  await page.getByTitle("Закрыть").click();
+  await expect(open).toBeFocused();
+  await open.click();
+  await page.evaluate(() => document.dispatchEvent(new Event("finish-test")));
+  await ready(page);
+  await expect(page.locator("dialog")).toHaveAttribute("data-mode-view", "normal");
+});

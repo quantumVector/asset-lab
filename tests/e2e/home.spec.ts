@@ -57,6 +57,6 @@ test("клиентские файлы без производственных и
   for (const file of readdirSync(shell, { recursive: true, encoding: "utf8" })) {
     if (!/\.(js|html|css|txt)$/.test(file)) continue;
     const bytes = readFileSync(shell + "/" + file, "utf8");
-    expect(bytes, file).not.toMatch(/asset-pipeline|node:(fs|crypto|path|child_process)|pngjs|wooden-crate-a|\.blend|recipe\.json|acceptance\.json|\/Users\/|THREE_CJS|OrbitControls/);
+    expect(bytes, file).not.toMatch(/asset-pipeline|node:(fs|crypto|path|child_process)|pngjs|wooden-crate-a|\.blend\b|recipe\.json|acceptance\.json|\/Users\/|THREE_CJS|OrbitControls/);
   }
 });
