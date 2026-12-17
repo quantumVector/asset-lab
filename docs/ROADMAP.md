@@ -15,7 +15,7 @@
 | TASK-006 | Web Platform Technical Foundation | APPROVED | [APPROVAL-006](tasks/TASK-006.md#approval-006) · [REVIEW-006](reviews/REVIEW-006.md) · 11/11 PASS · [Совместимость, стенд и проверка каталога](WEB.md) |
 | DESIGN-001 | Web Visual Design System | APPROVED | [Developer Minimalism](tasks/DESIGN-001.md#approval-design-001) · [R02](reviews/DESIGN-001-R02.md), 5/5 PASS |
 | DESIGN-001-FIX-01 | Полный экран просмотра | APPROVED | [D001-01 закрыто](tasks/DESIGN-001-FIX-01.md#approval-design-001) |
-| TASK-007 | Asset Viewer | READY TO START | [Модальный просмотр](design/COMPONENTS.md) кандидата и первые доказательства для Web. Обязательна [практическая проверка fullscreen, fallback, двух физических Escape и фокуса](STATUS.md#task-007) |
+| TASK-007 | Asset Viewer | READY FOR REVIEW | [Локальный просмотрщик и измерения](tasks/TASK-007.md). Ожидаются независимое ревью и [физические Escape](WEB.md#два-физических-escape). Web PENDING |
 | TASK-008 | Asset Gallery | PLANNED | [Каталог RU/EN](design/INTERACTIONS.md), переход к версии ассета, сквозная проверка Web и решение о приёмке модели |
 | TASK-009 | Public Deployment | PLANNED | Разрешение пользователя на конкретный выпуск, публикация, проверка и готовность к откату |
 
