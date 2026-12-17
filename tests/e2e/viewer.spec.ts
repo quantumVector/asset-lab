@@ -65,6 +65,49 @@ test("камера, переключение, сведения и фокус", a
   await expect(open).toBeFocused();
 });
 
+for (const language of ["ru", "en"]) {
+  for (const theme of ["light", "dark"]) {
+    test(`сведения без горизонтальной прокрутки · ${language} · ${theme}`, async ({ page }) => {
+      const { open } = await stand(page);
+      await page.getByText(language.toUpperCase(), { exact: true }).click();
+      await page.locator(".preferences > div").nth(1).locator("button").nth(theme === "light" ? 0 : 1).click();
+      await expect(page.locator("html")).toHaveAttribute("lang", language);
+      await expect(page.locator("html")).toHaveAttribute("data-mode", theme);
+      await open.press("Enter");
+      await ready(page);
+      const summary = page.locator("summary");
+      const container = page.locator(".viewer-container");
+      const fields = container.locator("dt, dd");
+      for (const [width, height, scale] of [
+        [320, 560, 200], [320, 560, 100], [360, 780, 200],
+        [521, 660, 200], [780, 360, 100], [1440, 900, 100],
+      ]) {
+        await test.step(`${width}×${height} · ${scale}%`, async () => {
+          await page.setViewportSize({ width, height });
+          await page.evaluate(size => { document.documentElement.style.fontSize = size + "%"; }, scale);
+          await summary.focus();
+          for (const expanded of [true, false]) {
+            await page.keyboard.press("Enter");
+            await expect(container.locator("details")).toHaveJSProperty("open", expanded);
+            await expect(fields.filter({ visible: true })).toHaveCount(expanded ? 10 : 0);
+            await page.keyboard.press("Tab");
+            await expect(container.locator("button:enabled").first()).toBeFocused();
+            await page.keyboard.press("Shift+Tab");
+            await expect(summary).toBeFocused();
+            const { clientWidth, scrollWidth, scrollLeft } = await container.evaluate(
+              ({ clientWidth, scrollWidth, scrollLeft }) => ({ clientWidth, scrollWidth, scrollLeft }),
+            );
+            expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
+            expect(scrollLeft).toBe(0);
+          }
+        });
+      }
+      await page.keyboard.press("Escape");
+      await expect(open).toBeFocused();
+    });
+  }
+}
+
 test("нет WebGL2 и превью, EN, тема, 320px и текст 200%", async ({ page }) => {
   const { glbs, open } = await stand(page, 1, false, true);
   await page.evaluate(() => Object.defineProperty(HTMLCanvasElement.prototype, "getContext", { value: () => null }));
