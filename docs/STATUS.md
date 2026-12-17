@@ -1,6 +1,6 @@
 # Состояние AssetLab
 
-**17 декабря 2026 · DESIGN-001 — READY FOR REVIEW · TASK-005 и TASK-005-FIX-01–05 — APPROVED · TASK-006 — APPROVED**
+**17 декабря 2026 · DESIGN-001 — READY FOR RE-REVIEW · TASK-005 и TASK-005-FIX-01–05 — APPROVED · TASK-006 — APPROVED**
 
 Пользователь утвердил [завершение производства](tasks/TASK-003.md#approval-003) и [результаты независимого ревью](tasks/TASK-004.md#approval-004). Ассет `wooden-crate-a/v001` остаётся **IN_REVIEW**. Модель не утверждена, публикация не разрешена.
 
@@ -20,7 +20,7 @@
 
 Пользователь утвердил [TASK-006](tasks/TASK-006.md#approval-006) по итогам [REVIEW-006](reviews/REVIEW-006.md) на `957561b` (FULL, 11/11 PASS). Реализация `ceaa2b8` в `feat/web-platform-foundation`, [инструкция и матрица](WEB.md). Сборка `f0f012d451ad` содержит пустой публичный индекс. Самопроверка включает 117 тестов производства, 26 Vitest и 10 Playwright.
 
-[DESIGN-001](tasks/DESIGN-001.md) · **READY FOR REVIEW**. Пользователь выбрал Developer Minimalism для веб-интерфейса ([D08](DECISIONS.md#принятые-принципы)). Передана [спецификация](design/DESIGN_SYSTEM.md). Далее независимое ревью и решение пользователя. TASK-007 и TASK-008 не начаты.
+[DESIGN-001](tasks/DESIGN-001.md) · **READY FOR RE-REVIEW**. Пользователь выбрал Developer Minimalism для веб-интерфейса ([D08](DECISIONS.md#принятые-принципы)). Передана [спецификация](design/DESIGN_SYSTEM.md). После [R01](reviews/DESIGN-001-R01.md) передано [исправление D001-01](tasks/DESIGN-001-FIX-01.md). P1 остаётся открытым до независимой проверки R02. Затем требуется решение пользователя. TASK-007 и TASK-008 не начаты.
 
 ## Передача ассета
 
