@@ -1,6 +1,6 @@
 # Состояние AssetLab
 
-**17 декабря 2026 · DESIGN-001 — READY FOR RE-REVIEW · TASK-005 и TASK-005-FIX-01–05 — APPROVED · TASK-006 — APPROVED**
+**17 декабря 2026 · DESIGN-001 и DESIGN-001-FIX-01 — APPROVED · TASK-007 — READY TO START · TASK-005 и TASK-005-FIX-01–05 — APPROVED · TASK-006 — APPROVED**
 
 Пользователь утвердил [завершение производства](tasks/TASK-003.md#approval-003) и [результаты независимого ревью](tasks/TASK-004.md#approval-004). Ассет `wooden-crate-a/v001` остаётся **IN_REVIEW**. Модель не утверждена, публикация не разрешена.
 
@@ -20,7 +20,14 @@
 
 Пользователь утвердил [TASK-006](tasks/TASK-006.md#approval-006) по итогам [REVIEW-006](reviews/REVIEW-006.md) на `957561b` (FULL, 11/11 PASS). Реализация `ceaa2b8` в `feat/web-platform-foundation`, [инструкция и матрица](WEB.md). Сборка `f0f012d451ad` содержит пустой публичный индекс. Самопроверка включает 117 тестов производства, 26 Vitest и 10 Playwright.
 
-[DESIGN-001](tasks/DESIGN-001.md) · **READY FOR RE-REVIEW**. Пользователь выбрал Developer Minimalism для веб-интерфейса ([D08](DECISIONS.md#принятые-принципы)). Передана [спецификация](design/DESIGN_SYSTEM.md). После [R01](reviews/DESIGN-001-R01.md) передано [исправление D001-01](tasks/DESIGN-001-FIX-01.md). P1 остаётся открытым до независимой проверки R02. Затем требуется решение пользователя. TASK-007 и TASK-008 не начаты.
+Пользователь утвердил [DESIGN-001](tasks/DESIGN-001.md#approval-design-001) и [DESIGN-001-FIX-01](tasks/DESIGN-001-FIX-01.md#approval-design-001). [R02](reviews/DESIGN-001-R02.md) (`9f67f5a`) подтвердило 5/5 PASS на `aee1b93`. D001-01 закрыто. Для веб-интерфейса действует [D08 · Developer Minimalism](DECISIONS.md#принятые-принципы).
+
+## TASK-007
+
+**READY TO START** · TASK-007 и TASK-008 не начаты. В TASK-007 обязательно проверить [переходы](design/INTERACTIONS.md#task-007--жизненный-цикл-диалога) в работающем просмотрщике. Зафиксировать браузер, порядок событий и фокус для каждого сценария.
+
+- Проверить нативный fullscreen вложенного контейнера и оконный fallback при отсутствии API и при отказе во входе.
+- В каждом режиме выполнить два отдельных физических нажатия Escape. Первое снимает разворот, сохраняет модальность и возвращает фокус переключателю даже при разном порядке fullscreenchange и cancel. Второе закрывает диалог ровно один раз. Проверить восстановление позиции и фокуса инициатора, а при его исчезновении — фокуса заголовка выдачи.
 
 ## Передача ассета
 

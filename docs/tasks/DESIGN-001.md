@@ -1,6 +1,14 @@
 # DESIGN-001 · Web Visual Design System
 
-**READY FOR REVIEW** · 17 декабря 2026 · Implementation, первая передача. Codex, Senior UI/UX Designer и Frontend Architect, сеанс design-001. По решению пользователя [D08](../DECISIONS.md#принятые-принципы) подготовить компактную систему Developer Minimalism для будущих TASK-007/008. Утверждение направления не означает приёмку документации.
+**APPROVED**
+
+## APPROVAL-DESIGN-001
+
+17 декабря 2026 года пользователь утвердил DESIGN-001 (`12561b4`) с исправлением DESIGN-001-FIX-01 (`aee1b93`). [Независимое ревью R02](../reviews/DESIGN-001-R02.md) на `9f67f5a` подтвердило 5/5 PASS и закрыло D001-01 (P1). Решение охватывает спецификацию Developer Minimalism по [D08](../DECISIONS.md#принятые-принципы). [Практическая проверка в TASK-007](../STATUS.md#task-007) ещё предстоит.
+
+## История передачи
+
+17 декабря 2026 · Implementation, первая передача. Codex, Senior UI/UX Designer и Frontend Architect, сеанс design-001. По решению пользователя [D08](../DECISIONS.md#принятые-принципы) подготовить компактную систему Developer Minimalism для будущих TASK-007/008. Утверждение направления не означает приёмку документации.
 
 ## Эталон
 

@@ -13,8 +13,9 @@
 | PROCESS-001 | Agent Context & Token Efficiency | APPROVED | [APPROVAL-PROCESS-001](tasks/PROCESS-001.md#approval-process-001) · Принят протокол ревью и передачи. Эффективность предстоит измерить |
 | TASK-005 и TASK-005-FIX-01–05 | Reusable Asset Production Pipeline | APPROVED | [APPROVAL-005](tasks/TASK-005.md#approval-005) · [REVIEW-005-R6](reviews/REVIEW-005-R6.md) · 14/14 PASS · [Критерии этапа](#ожидаемые-результаты-task-005) |
 | TASK-006 | Web Platform Technical Foundation | APPROVED | [APPROVAL-006](tasks/TASK-006.md#approval-006) · [REVIEW-006](reviews/REVIEW-006.md) · 11/11 PASS · [Совместимость, стенд и проверка каталога](WEB.md) |
-| DESIGN-001 | Web Visual Design System | READY FOR REVIEW | [Developer Minimalism](tasks/DESIGN-001.md) · независимое ревью спецификации перед TASK-007 |
-| TASK-007 | Asset Viewer | PLANNED | [Модальный просмотр](design/COMPONENTS.md) кандидата и первые доказательства для Web |
+| DESIGN-001 | Web Visual Design System | APPROVED | [Developer Minimalism](tasks/DESIGN-001.md#approval-design-001) · [R02](reviews/DESIGN-001-R02.md), 5/5 PASS |
+| DESIGN-001-FIX-01 | Полный экран просмотра | APPROVED | [D001-01 закрыто](tasks/DESIGN-001-FIX-01.md#approval-design-001) |
+| TASK-007 | Asset Viewer | READY TO START | [Модальный просмотр](design/COMPONENTS.md) кандидата и первые доказательства для Web. Обязательна [практическая проверка fullscreen, fallback, двух физических Escape и фокуса](STATUS.md#task-007) |
 | TASK-008 | Asset Gallery | PLANNED | [Каталог RU/EN](design/INTERACTIONS.md), переход к версии ассета, сквозная проверка Web и решение о приёмке модели |
 | TASK-009 | Public Deployment | PLANNED | Разрешение пользователя на конкретный выпуск, публикация, проверка и готовность к откату |
 
