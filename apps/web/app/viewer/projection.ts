@@ -1,10 +1,8 @@
 import { PerspectiveCamera, Vector3 } from "three";
 import { initial } from "./model";
 
-// Только варианты сравнения. По умолчанию действует ортографический эталон.
-export function perspective(value: string | null, size: Vector3) {
-  if (value !== "20" && value !== "30" && value !== "40") return;
-  const camera = new PerspectiveCamera(Number(value));
+export function perspective(size: Vector3) {
+  const camera = new PerspectiveCamera(30);
   const tangent = Math.tan(camera.fov * Math.PI / 360);
   const diameter = size.length();
   camera.near = diameter * .01;
@@ -18,7 +16,9 @@ export function perspective(value: string | null, size: Vector3) {
   // Вписываем исходный вид с полями 10%. При вращении дистанция остаётся постоянной.
   function fit(aspect: number) {
     camera.aspect = aspect;
-    let distance = .51 * diameter;
+    // При 1× сфера вокруг модели должна помещаться и при произвольном повороте.
+    const halfAngle = Math.atan(tangent * Math.min(1, aspect));
+    let distance = diameter / (2 * Math.sin(halfAngle));
     for (const { x, y, z } of corners) {
       distance = Math.max(distance, z + Math.max(Math.abs(x) / aspect, Math.abs(y)) / (.8 * tangent));
     }

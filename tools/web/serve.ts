@@ -12,6 +12,13 @@ const { root, files } = delivery(mode);
 const routes = new Map<string, Buffer>();
 for (const name of Object.keys(inventory(shell, true))) routes.set("/" + name, readFileSync(join(shell, name)));
 for (const name of files) routes.set("/catalog/" + name, readFileSync(join(root, name)));
+// Только на loopback-стенде. Экспорт Next и обе описи остаются без диагностики.
+if (mode === "local") {
+  const html = routes.get("/index.html")!.toString().replace("</head>",
+    '<script type="module" src="/escape.js"></script></head>');
+  routes.set("/escape", Buffer.from(html));
+  routes.set("/escape.js", readFileSync(new URL("./escape-local.js", import.meta.url)));
+}
 const types: Record<string, string> = {
   ".js": "text/javascript", ".css": "text/css", ".html": "text/html; charset=utf-8",
   ".json": "application/json", ".png": "image/png", ".glb": "model/gltf-binary",
@@ -24,7 +31,7 @@ createServer((req, res) => {
   const found = routes.has(name);
   const file = found ? name : "/404.html";
   res.writeHead(found ? 200 : 404, {
-    "Content-Type": types[extname(file)], "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
+    "Content-Type": types[file === "/escape" ? ".html" : extname(file)], "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
   });
   res.end(routes.get(file));
 }).listen(port, "127.0.0.1", () => console.log(`http://127.0.0.1:${port} (${mode})`));

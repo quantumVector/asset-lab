@@ -20,52 +20,62 @@ export function useDialog(fallback: RefObject<HTMLElement | null>, onClose: () =
     html.style.overflow = "hidden";
     let current: Mode = "normal";
     let pending = false, closing = false, alive = true;
-    // Только системный выход может опередить cancel того же нажатия.
-    let consume = false;
-    let guard: number | undefined;
     let exiting = false;
     const native = () => document.fullscreenElement === panel;
-    function trace(reason: string) {
-      element.dispatchEvent(new CustomEvent("assetlab-dialog", { bubbles: true,
-        detail: { reason, current, consume, pending, closing } }));
-    }
-    function clearGuard() {
+    // Один жест может дать клавиши, cancel и системный выход в разных очередях.
+    let held = false, restored = false, awaitingRelease = false;
+    let guard: number | undefined, fallbackRequest: number | undefined;
+    function resetEscape() {
       clearTimeout(guard);
-      consume = false;
+      clearTimeout(fallbackRequest);
+      restored = awaitingRelease = false;
+    }
+    function markRestored(waitForRelease = true) {
+      resetEscape();
+      restored = true;
+      // Система может скрыть keydown и передать keyup спустя всё время удержания.
+      // Таймер для неоднозначного cancel не должен превращать этот keyup в новый жест.
+      awaitingRelease = waitForRelease;
+      // Если клавиша удерживается, ждём отпускания. Иначе ограничиваем защиту
+      // от позднего cancel, чтобы не блокировать следующий запрос без клавиш.
+      if (!held) guard = window.setTimeout(() => { restored = false; }, 350);
     }
     function change(next: Mode) {
       if (next === current) return;
       current = next;
       setMode(next);
       if (next === "normal" && !closing) button.focus();
-      trace("mode");
     }
     function sync() {
       if (native()) {
-        clearGuard();
         change("native");
       } else if (current === "native") {
-        if (!exiting && !closing) {
-          consume = true;
-          // Браузер может забрать обе фазы клавиши. Не оставлять защиту на следующий запрос.
-          guard = window.setTimeout(() => { clearGuard(); trace("expired"); }, 250);
-        }
+        if (!exiting && !closing) markRestored();
         change("normal");
       }
     }
+    async function shrink() {
+      if (!native()) return change("normal");
+      if (exiting) return;
+      exiting = true;
+      try { await document.exitFullscreen(); }
+      catch { /* При отказе остаётся доступна кнопка сворачивания. */ }
+      finally {
+        if (alive && !closing) sync();
+        exiting = false;
+      }
+    }
     async function expand() {
-      if (pending || closing) return;
-      clearGuard();
-      if (current === "window") return change("normal");
-      exiting = native();
+      if (pending || exiting || closing) return;
+      resetEscape();
+      if (current !== "normal" || native()) return shrink();
       pending = true;
       try {
-        if (exiting) await document.exitFullscreen();
-        else await panel.requestFullscreen();
+        await panel.requestFullscreen();
         if (alive && !closing) sync();
       } catch {
-        if (alive && !closing && !exiting && !native()) change("window");
-      } finally { pending = exiting = false; }
+        if (alive && !closing && !native()) change("window");
+      } finally { pending = false; }
     }
     async function dismiss() {
       if (closing) return;
@@ -78,10 +88,21 @@ export function useDialog(fallback: RefObject<HTMLElement | null>, onClose: () =
     actions.current = { expand, dismiss };
 
     function escape(event: KeyboardEvent) {
-      if (event.key !== "Escape" || event.altKey || event.metaKey || event.ctrlKey) return;
+      if (event.key !== "Escape" && event.code !== "Escape" && event.key !== "Esc") return;
+      if (event.altKey || event.metaKey || event.ctrlKey || closing || !element.open) return;
       if (event.repeat) { event.preventDefault(); return; }
-      clearGuard();
-      trace(event.type);
+      held = event.type === "keydown";
+      if (held) resetEscape();
+      else if (awaitingRelease || restored) return markRestored(false);
+
+      // Даём штатному cancel или выходу браузера обработать жест первыми.
+      // При одной видимой фазе клавиши используем тот же путь через cancel.
+      clearTimeout(fallbackRequest);
+      fallbackRequest = window.setTimeout(() => {
+        if (closing || restored || !element.open) return;
+        if (element.requestClose) element.requestClose();
+        else if (element.dispatchEvent(new Event("cancel", { cancelable: true }))) element.close();
+      }, 0);
     }
     function keydown(event: KeyboardEvent) {
       if (event.altKey || event.metaKey || event.ctrlKey) return;
@@ -95,14 +116,14 @@ export function useDialog(fallback: RefObject<HTMLElement | null>, onClose: () =
       }
     }
     function cancel(event: Event) {
-      if (closing || consume || current !== "normal" || native()) {
+      clearTimeout(fallbackRequest);
+      if (closing || restored) {
         event.preventDefault();
-        clearGuard();
-        // Если браузер передал запрос диалогу, он может сам не выйти из fullscreen.
-        if (!closing && native()) void expand();
-        else if (!closing) change("normal");
+      } else if (current !== "normal" || native()) {
+        event.preventDefault();
+        markRestored();
+        void shrink();
       } else closing = true;
-      trace("cancel");
     }
     const release = () => {
       html.style.overflow = overflow;
@@ -111,8 +132,7 @@ export function useDialog(fallback: RefObject<HTMLElement | null>, onClose: () =
     function finish() {
       if (!alive) return;
       alive = false;
-      clearGuard();
-      trace("close");
+      resetEscape();
       release();
       onClose();
       requestAnimationFrame(() => {
@@ -134,7 +154,7 @@ export function useDialog(fallback: RefObject<HTMLElement | null>, onClose: () =
       element.removeEventListener("cancel", cancel);
       element.removeEventListener("close", finish);
       element.removeEventListener("keydown", keydown);
-      clearGuard();
+      resetEscape();
       document.removeEventListener("keydown", escape, true);
       document.removeEventListener("keyup", escape, true);
       document.removeEventListener("fullscreenchange", sync);

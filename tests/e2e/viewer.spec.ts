@@ -246,7 +246,7 @@ test("сворачивание кнопкой не поглощает следу
   await expect(open).toBeFocused();
 });
 
-test("после системного выхода keyup снимает защиту от cancel", async ({ page }) => {
+test("системный выход → keyup → поздний cancel не закрывает тем же нажатием", async ({ page }) => {
   const { open } = await stand(page);
   await open.click();
   await ready(page);
@@ -259,12 +259,13 @@ test("после системного выхода keyup снимает защи
     document.dispatchEvent(new KeyboardEvent("keyup", { key: "Escape" }));
     document.querySelector("dialog")!.requestClose();
   });
+  await expect(page.locator("dialog:modal")).toHaveCount(1);
+  await page.keyboard.press("Escape");
   await expect(open).toBeFocused();
 });
 
-test("сравнение FOV, вращение, resize, масштаб и сброс", async ({ page }) => {
+test("единственный FOV, вращение, resize, масштаб и сброс", async ({ page }) => {
   const { open } = await stand(page);
-  await page.evaluate(() => history.replaceState(null, "", "?fov=30"));
   await open.click();
   await ready(page);
   const first = await frame(page);
@@ -280,21 +281,90 @@ test("сравнение FOV, вращение, resize, масштаб и сбр
   await expect.poll(() => frame(page)).toMatchObject({ fov: 30, azimuth: 32, zoom: 1 });
 });
 
-test("системный выход без событий клавиатуры не оставляет consume навсегда", async ({ page }) => {
+test("системный выход без клавиш не блокирует дальнейшие запросы", async ({ page }) => {
   const { open } = await stand(page);
   await open.click();
   await ready(page);
   await page.getByTitle("На весь экран").click();
   await expect(page.getByTitle("Свернуть")).toBeVisible();
-  await page.evaluate(async () => {
-    const expired = new Promise<void>(resolve => {
-      document.addEventListener("assetlab-dialog", e => {
-        if ((e as CustomEvent).detail.reason === "expired") resolve();
-      });
+  await page.clock.install();
+  await page.evaluate(() => document.exitFullscreen());
+  await expect(page.getByTitle("На весь экран")).toBeFocused();
+  await page.clock.runFor(500);
+  await page.locator("dialog").evaluate(d => (d as HTMLDialogElement).requestClose());
+  await expect(open).toBeFocused();
+});
+
+test("Escape на сцене после поворота и масштаба, выделение текста и повторное открытие", async ({ page }) => {
+  const { open } = await stand(page);
+  await page.evaluate(() => history.replaceState(null, "", "?fov=40"));
+  await open.click();
+  await ready(page);
+  const canvas = page.locator("canvas");
+  const box = (await canvas.boundingBox())!;
+  const x = box.x + box.width / 2, y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 116, y - 60);
+  await page.mouse.up();
+  await page.mouse.wheel(0, -100);
+  await expect.poll(() => frame(page)).toMatchObject({ fov: 30, azimuth: 90, elevation: -8 });
+  await expect.poll(async () => (await frame(page)).zoom).toBeGreaterThan(1);
+  await canvas.evaluate(el => { el.tabIndex = -1; el.focus(); });
+  await expect(canvas).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(open).toBeFocused();
+  await open.click();
+  await ready(page);
+  await page.locator(".viewer-info p").first().evaluate(el => getSelection()!.selectAllChildren(el));
+  expect(await page.evaluate(() => getSelection()!.isCollapsed)).toBe(false);
+  await page.keyboard.press("Escape");
+  await expect(open).toBeFocused();
+});
+
+for (const phase of ["keydown", "keyup"]) {
+  test("только " + phase + " без штатного cancel", async ({ page }) => {
+    const { open } = await stand(page);
+    await page.evaluate(() => Object.defineProperty(Element.prototype, "requestFullscreen", { value: undefined }));
+    await open.click();
+    await ready(page);
+    await page.getByTitle("На весь экран").click();
+    await page.getByTitle("Свернуть").waitFor();
+    await page.getByTitle("Сетка").focus();
+    await page.evaluate(phase => document.dispatchEvent(new KeyboardEvent(phase, { code: "Escape" })), phase);
+    await expect(page.getByTitle("На весь экран")).toBeFocused();
+    await page.evaluate(() => {
+      document.dispatchEvent(new KeyboardEvent("keyup", { key: "Escape" }));
+      document.querySelector("dialog")!.requestClose();
     });
-    await document.exitFullscreen();
-    await expired;
-    document.querySelector("dialog")!.requestClose();
+    await expect(page.locator("dialog:modal")).toHaveCount(1);
+    await page.keyboard.press("Escape");
+    await expect(open).toBeFocused();
+    await open.click();
+    await ready(page);
+    await page.evaluate(phase => document.dispatchEvent(new KeyboardEvent(phase, { key: "Escape" })), phase);
+    await expect(open).toBeFocused();
   });
+}
+
+test("публичный экспорт без свободной диагностики", async ({ request }) => {
+  for (const path of ["/escape", "/escape.js"]) expect((await request.get(path)).status()).toBe(404);
+  expect(await (await request.get("/")).text()).not.toContain("escape.js");
+});
+
+test("браузер скрыл keydown при системном выходе, отпускание после долгого удержания", async ({ page }) => {
+  const { open } = await stand(page);
+  await open.click();
+  await ready(page);
+  await page.getByTitle("На весь экран").click();
+  await page.getByTitle("Свернуть").waitFor();
+  await page.clock.install();
+  await page.evaluate(() => document.exitFullscreen());
+  await expect(page.getByTitle("На весь экран")).toBeFocused();
+  await page.clock.runFor(650);
+  await page.evaluate(() => document.dispatchEvent(new KeyboardEvent("keyup", { key: "Escape" })));
+  await page.clock.runFor(100);
+  await expect(page.locator("dialog:modal")).toHaveCount(1);
+  await page.keyboard.press("Escape");
   await expect(open).toBeFocused();
 });

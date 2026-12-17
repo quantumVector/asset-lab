@@ -28,7 +28,7 @@ function observe(mode) {
       mode: document.querySelector("dialog")?.dataset.modeView });
   }
   for (const name of ["keydown", "keyup", "cancel", "fullscreenchange", "fullscreenerror", "focusin", "close",
-    "click", "pointerdown", "visibilitychange", "assetlab-dialog"]) {
+    "click", "pointerdown", "visibilitychange"]) {
     document.addEventListener(name, e => {
       const data = { trusted: e.isTrusted, target: describe(e.target), cancelable: e.cancelable };
       if (e instanceof KeyboardEvent) {
@@ -36,12 +36,29 @@ function observe(mode) {
         Object.assign(data, { key: known ? e.key : "other", code: known ? e.code : "other", repeat: e.repeat,
           alt: e.altKey, ctrl: e.ctrlKey, shift: e.shiftKey, meta: e.metaKey });
       }
-      if (name === "assetlab-dialog") data.state = e.detail;
       log(name, data);
     }, true);
   }
   // cancel не всплывает. Слушатель на самом dialog ставится после обработчика приложения.
-  window.arm = () => {
+  window.arm = manual => {
+    window.exited = mode !== "native";
+    document.addEventListener("fullscreenchange", () => { window.exited = !document.fullscreenElement; });
+    if (manual) {
+      const help = document.querySelector("#viewer-help");
+      const dialog = document.querySelector("dialog");
+      const prompt = () => {
+        const expanded = !!document.fullscreenElement || dialog.dataset.modeView === "window";
+        help.textContent = window.invalid ? "Клик прервал проверку. Для свободного режима откройте /escape"
+          : expanded ? "Только Escape — свернуть" : "Только Escape — закрыть";
+      };
+      new MutationObserver(prompt).observe(dialog, { attributes: true, attributeFilter: ["data-mode-view"] });
+      document.addEventListener("fullscreenchange", prompt);
+      for (const name of ["pointerdown", "click"]) document.addEventListener(name, () => {
+        window.invalid = true;
+        prompt();
+      }, true);
+      prompt();
+    }
     document.addEventListener("keyup", e => {
       if (e.key === "Escape" && !document.querySelector("dialog[open]")) window.released = true;
     }, true);
@@ -109,20 +126,20 @@ try {
     await page.locator(".viewport").focus();
     await page.waitForFunction(() => document.hasFocus() && document.activeElement.matches(".viewport"));
     const prompt = mode === "normal" ? "Escape — закрыть" : "Escape — свернуть. Дождитесь второй подсказки";
-    if (!auto) await page.locator("#viewer-help").evaluate((el, text) => { el.textContent = text; }, mode + " · " + prompt);
-    await page.evaluate(() => window.arm());
+    await page.evaluate(manual => window.arm(manual), !auto);
     console.log(mode, auto ? "Автопроверка" : prompt);
     if (mode !== "normal") {
       if (auto) await page.keyboard.press("Escape");
-      await page.waitForFunction(() => !document.fullscreenElement &&
+      await page.waitForFunction(() => window.invalid || window.exited && !document.fullscreenElement &&
         document.querySelector('dialog:modal [title="На весь экран"]') === document.activeElement,
         undefined, { timeout: 120000 });
+      assert.ok(!await page.evaluate(() => window.invalid), "Посторонний ввод после старта");
       await page.evaluate(() => window.note("restored"));
-      if (!auto) await page.locator("#viewer-help").evaluate(el => { el.textContent = "Ещё один Escape — закрыть"; });
     }
     if (auto) await page.keyboard.press("Escape");
-    await page.waitForFunction(() => document.activeElement.matches(".action") && !document.querySelector("dialog"),
+    await page.waitForFunction(() => window.invalid || document.activeElement.matches(".action") && !document.querySelector("dialog"),
       undefined, { timeout: 120000 });
+    assert.ok(!await page.evaluate(() => window.invalid), "Посторонний ввод после старта");
     await page.waitForFunction(y => window.released && scrollY === y, record.y);
     await page.evaluate(() => window.note("finished"));
     validate(record);
