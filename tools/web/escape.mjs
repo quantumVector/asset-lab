@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 const auto = process.argv.includes("--auto");
 const port = Number(process.env.PORT ?? 3001);
 const base = "http://127.0.0.1:" + port + "/";
-const folder = "work/task-007";
+const folder = "work/task-008";
 mkdirSync(folder, { recursive: true });
 const records = [];
 const file = folder + "/escape-" + (auto ? "auto-" : "manual-") + Date.now() + ".json";

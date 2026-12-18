@@ -1,4 +1,4 @@
-// Контроль Q для wooden-crate-a/v001 в локальной сборке TASK-007.
+// Контроль Q для wooden-crate-a/v001 в локальной галерее.
 import assert from "node:assert/strict";
 import { chromium } from "@playwright/test";
 import { createHash } from "node:crypto";
@@ -19,7 +19,7 @@ function bounds(alpha, width) {
 assert.deepEqual(bounds([159, 160, 0, 0, 0, 0, 0, 255], 4), { left: 1, right: 3, width: 3 });
 assert.throws(() => bounds([0, 159], 2), /Пустой силуэт/);
 
-const dir = "work/task-007-fix-03";
+const dir = "work/task-008";
 mkdirSync(dir + "/shots", { recursive: true });
 const browser = await chromium.launch({ channel: "chrome" });
 try {

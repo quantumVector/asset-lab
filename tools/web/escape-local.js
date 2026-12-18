@@ -5,7 +5,7 @@ if (windowOnly) Object.defineProperty(Element.prototype, "requestFullscreen", { 
 const buildId = await new Promise(resolve => {
   const observer = new MutationObserver(check);
   function check() {
-    const caption = document.querySelector("main .caption[title]");
+    const caption = document.querySelector("main .build[title]");
     if (caption && document.querySelector(".launcher")) {
       observer.disconnect();
       resolve(caption.title);

@@ -30,3 +30,29 @@ export const catalogIndex = z.strictObject({
   assets: z.array(item),
 });
 export type CatalogIndex = z.infer<typeof catalogIndex>;
+
+const copy = z.strictObject({ title: label, description: label });
+const translations = z.strictObject({
+  buildId: sha256,
+  assets: z.array(reference.extend({ ru: copy, en: copy })),
+  categories: z.array(z.strictObject({ key: label, ru: label, en: label })),
+});
+export const content = translations.omit({ buildId: true }).refine(({ assets, categories }) =>
+  new Set(assets.map(assetKey)).size === assets.length &&
+  new Set(categories.map(c => c.key)).size === categories.length, "Повтор перевода");
+export type Translations = z.infer<typeof translations>;
+export const assetKey = (row: Pick<CatalogIndex["assets"][number], "id" | "version">) =>
+  row.id + "/" + row.version;
+
+// Одна проверка при упаковке и при получении. Удаление из множества ловит и повторы.
+export function checkTranslations(index: CatalogIndex, data: unknown) {
+  const value = translations.parse(data);
+  const assets = new Map(index.assets.map(row => [assetKey(row), row.assetSha256]));
+  const categories = new Set(index.assets.map(row => row.category));
+  if (value.buildId !== index.buildId || assets.size !== index.assets.length ||
+      value.assets.some(row => assets.get(assetKey(row)) !== row.assetSha256 || !assets.delete(assetKey(row))) ||
+      value.categories.some(row => !categories.delete(row.key)) || assets.size || categories.size) {
+    throw new Error("translations");
+  }
+  return value;
+}

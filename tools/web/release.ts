@@ -5,6 +5,9 @@ import { join } from "node:path";
 import { prepareCatalog, type Mode } from "@assetlab/asset-pipeline/catalog";
 import { inventory, sameFiles } from "../../packages/asset-pipeline/bundle.ts";
 
+import { translate } from "./translations.ts";
+import { checkLabels, labels } from "../../apps/web/app/viewer/labels.ts";
+
 export const shell = "apps/web/out";
 const base = "work/web";
 
@@ -29,7 +32,7 @@ function save(name: string, data: unknown) {
 export function register(buildId: string | null) {
   save("app", buildId);
 }
-function current() {
+export function current() {
   const buildId = appId(shell);
   assert.equal(buildId, JSON.parse(readFileSync(join(base, "app.json"), "utf8")), "Повторите pnpm build");
   return buildId;
@@ -39,7 +42,10 @@ export function pack(mode: Mode) {
   const buildId = current();
   const dir = mkdtempSync(join(base, mode + "-"));
   const root = join(dir, "catalog");
-  const { assets } = prepareCatalog(".", root, mode, buildId);
+  checkLabels(labels);
+  const index = prepareCatalog(".", root, mode, buildId);
+  const { assets } = index;
+  writeFileSync(join(root, "translations.json"), JSON.stringify(translate(index)) + "\n", { flag: "wx" });
   save(mode, { dir, buildId, files: inventory(root) });
   console.log(JSON.stringify({ mode, buildId, dir, assets: assets.length }));
 }

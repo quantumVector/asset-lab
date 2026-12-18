@@ -3,15 +3,22 @@ import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join } from "node:path";
 import { inventory } from "../../packages/asset-pipeline/bundle.ts";
-import { delivery, shell } from "./release.ts";
+import { current, delivery, shell } from "./release.ts";
 
 const mode = process.argv[2];
-assert(mode === "local" || mode === "public");
-const { root, files } = delivery(mode);
+assert(mode === "local" || mode === "public" || mode === "demo");
 // Локальный стенд читает только зафиксированный снимок, без обхода ФС по URL.
 const routes = new Map<string, Buffer>();
 for (const name of Object.keys(inventory(shell, true))) routes.set("/" + name, readFileSync(join(shell, name)));
-for (const name of files) routes.set("/catalog/" + name, readFileSync(join(root, name)));
+if (mode === "demo") {
+  const { demoCatalog } = await import("./demo/catalog.ts");
+  for (const [path, bytes] of demoCatalog(current())) routes.set(path, bytes);
+  const html = routes.get("/index.html")!.toString().replace("</head>", '<meta name="assetlab-demo"></head>');
+  routes.set("/index.html", Buffer.from(html));
+} else {
+  const { root, files } = delivery(mode);
+  for (const name of files) routes.set("/catalog/" + name, readFileSync(join(root, name)));
+}
 // Только на loopback-стенде. Экспорт Next и обе описи остаются без диагностики.
 if (mode === "local") {
   const html = routes.get("/index.html")!.toString().replace("</head>",
@@ -24,7 +31,7 @@ const types: Record<string, string> = {
   ".json": "application/json", ".png": "image/png", ".glb": "model/gltf-binary",
   ".txt": "text/plain", ".woff2": "font/woff2",
 };
-const port = Number(process.env.PORT ?? (mode === "public" ? 3000 : 3001));
+const port = Number(process.env.PORT ?? (mode === "public" ? 3000 : mode === "demo" ? 3002 : 3001));
 createServer((req, res) => {
   const path = req.url?.split("?")[0] || "/";
   const name = path === "/" ? "/index.html" : path;

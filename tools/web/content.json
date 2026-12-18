@@ -1,0 +1,20 @@
+{
+  "assets": [
+    {
+      "id": "wooden-crate-a",
+      "version": "v001",
+      "assetSha256": "1051cc65fe1e4f2c9d6f02b8f6dcfd1624a1429a301a9bcf79564c61a58c97c5",
+      "ru": {
+        "title": "Семенная почта",
+        "description": "Закрытый ящик для семян с полозьями, глухими хватами, стальной защёлкой и золотистой меткой."
+      },
+      "en": {
+        "title": "Seed Post",
+        "description": "A closed seed crate with runners, recessed handles, a steel latch and a golden emblem."
+      }
+    }
+  ],
+  "categories": [
+    { "key": "crate", "ru": "Ящики", "en": "Crates" }
+  ]
+}

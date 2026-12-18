@@ -211,12 +211,25 @@ test("CLI разделяет режимы и снимает прежний ре�
   const run = (mode: string) => spawnSync(process.execPath, [resolve("tools/web/build.ts"), mode],
     { cwd: repo, encoding: "utf8" });
   const receipt = (mode: string) => JSON.parse(readFileSync(join(repo, "work/web", mode + ".json"), "utf8"));
+  const content = join(repo, "tools/web/content.json");
+  const text = {
+    assets: [{ ...row, ru: { title: "Плитка", description: "Тест" }, en: { title: "Tile", description: "Test" } }],
+    categories: [{ key: "tile", ru: "Плитки", en: "Tiles" }],
+  };
+  put(content, JSON.stringify({ ...text, assets: [] }));
+  expect(run("local").status).toBe(1);
+  expect(receipt("local")).toBeNull();
+  put(content, JSON.stringify(text));
   expect(run("local").status).toBe(0);
+  const translations = (mode: string) => JSON.parse(readFileSync(
+    join(repo, receipt(mode).dir, "catalog/translations.json"), "utf8"));
+  expect(translations("local")).toEqual({ buildId: id, ...text });
   expect(receipt("local").buildId).toBe(id);
   put(list, "[]");
   expect(run("public").status).toBe(0);
   expect(receipt("public").buildId).toBe(id);
-  expect(Object.keys(receipt("public").files)).toEqual(["index.json"]);
+  expect(Object.keys(receipt("public").files)).toEqual(["index.json", "translations.json"]);
+  expect(translations("public")).toEqual({ buildId: id, assets: [], categories: [] });
   put(list, JSON.stringify([row, row]));
   const bad = run("public");
   expect(bad.status).toBe(1);

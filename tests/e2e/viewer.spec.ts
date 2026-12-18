@@ -26,7 +26,7 @@ async function stand(page: Page, count = 1, broken = false, missing = false) {
     });
   });
   await page.goto("/");
-  const open = page.locator(".action");
+  const open = page.locator(".card").first();
   await expect(open).toBeVisible();
   expect(glbs).toEqual([]);
   return { open, glbs, bodies, urls };
@@ -94,6 +94,20 @@ for (const language of ["ru", "en"]) {
             await expect(container.locator("button:enabled").first()).toBeFocused();
             await page.keyboard.press("Shift+Tab");
             await expect(summary).toBeFocused();
+            if (expanded && width === 320 && scale === 200) {
+              await container.locator("dd").last().scrollIntoViewIfNeeded();
+              await expect(summary).toBeFocused();
+              const frame = await summary.evaluate(el => {
+                const { outlineOffset, outlineWidth } = getComputedStyle(el);
+                const offset = parseFloat(outlineOffset) + parseFloat(outlineWidth);
+                const nav = document.querySelector(".viewer-nav")!.getBoundingClientRect();
+                const box = el.getBoundingClientRect();
+                const panel = el.closest(".viewer-container")!.getBoundingClientRect();
+                return { offset, visible: box.top - offset >= nav.bottom && box.bottom + offset <= panel.bottom
+                  && box.left - offset >= panel.left && box.right + offset <= panel.right };
+              });
+              expect(frame).toEqual({ offset: 4, visible: true });
+            }
             const { clientWidth, scrollWidth, scrollLeft } = await container.evaluate(
               ({ clientWidth, scrollWidth, scrollLeft }) => ({ clientWidth, scrollWidth, scrollLeft }),
             );
@@ -117,7 +131,7 @@ test("нет WebGL2 и превью, EN, тема, 320px и текст 200%", as
   await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
   await open.click();
   await expect(page.locator("dialog").getByRole("alert")).toContainText("3D unavailable");
-  await expect(page.getByText("Preview unavailable")).toBeVisible();
+  await expect(page.locator("dialog").getByText("Preview unavailable")).toBeVisible();
   await expect(page.getByTitle("Previous model")).toBeDisabled();
   await expect(page.getByTitle("Reset")).toBeDisabled();
   expect(glbs).toHaveLength(0);

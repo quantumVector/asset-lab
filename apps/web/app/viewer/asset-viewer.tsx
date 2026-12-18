@@ -13,10 +13,11 @@ type Props = {
   start: number;
   lang: Language;
   fallback: RefObject<HTMLElement | null>;
+  untranslated?: boolean;
   onClose: () => void;
 };
 
-export function AssetViewer({ items, start, lang, fallback, onClose }: Props) {
+export function AssetViewer({ items, start, lang, fallback, untranslated, onClose }: Props) {
   const [list] = useState(() => items.slice());
   const [index, setIndex] = useState(start);
   const [attempt, setAttempt] = useState(0);
@@ -124,8 +125,8 @@ export function AssetViewer({ items, start, lang, fallback, onClose }: Props) {
       <div className="viewer-heading">
         <div aria-live="polite" aria-atomic="true">
           <h2 id="asset-title">{item.title}</h2>
-          <p>{item.category === "crate" ? t.crate : item.category} · {triangles(item.triangles, lang)}
-            {" · "}{index + 1} {t.of} {list.length}</p>
+          <p>{item.category} · {triangles(item.triangles, lang)}
+            {" · "}{number.format(index + 1)} {t.of} {number.format(list.length)}</p>
         </div>
         <div className="viewer-nav">
           {button("previous", () => move(-1), list.length === 1)}
@@ -157,7 +158,7 @@ export function AssetViewer({ items, start, lang, fallback, onClose }: Props) {
       </div>
       <div className="viewer-info">
         <p>{item.description}</p>
-        {lang === "en" && <p>{t.original}</p>}
+        {untranslated && <p>{t.original}</p>}
         <details><summary>{t.info}</summary><dl>
           {fields.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}
         </dl></details>

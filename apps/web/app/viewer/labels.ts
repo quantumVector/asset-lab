@@ -9,8 +9,13 @@ export const labels = {
     lost: "Потеряно соединение с графическим процессором", scene: "3D-модель",
     help: "Вращение — перетаскивание или стрелки. Масштаб — колесо, щипок или клавиши + и −.",
     light: "Светлая тема", dark: "Тёмная тема", language: "Язык", theme: "Тема",
-    title: "Просмотр модели", skip: "К содержанию", crate: "Ящики",
-    original: "Название и описание на языке оригинала",
+    title: "Модели", skip: "К содержанию", build: "Сборка", demo: "Демо",
+    search: "Поиск моделей", clear: "Очистить поиск", all: "Все", category: "Категории",
+    sort: "Сортировка", default: "По умолчанию", name: "По названию", count: "Меньше треугольников",
+    more: "Показать ещё", resetFilters: "Сбросить фильтры", empty: "Пока нет моделей",
+    noMatches: "Ничего не найдено", fetching: "Загружаем каталог…", failed: "Каталог недоступен",
+    notFound: "Страница не найдена", back: "К каталогу",
+    original: "Перевод недоступен. Показаны исходные данные.",
   },
   en: {
     open: "Open in 3D", previous: "Previous model", next: "Next model", close: "Close",
@@ -22,14 +27,33 @@ export const labels = {
     lost: "Graphics context lost", scene: "3D model",
     help: "Drag or use arrow keys to rotate. Scroll, pinch or press + and − to zoom.",
     light: "Light mode", dark: "Dark mode", language: "Language", theme: "Theme",
-    title: "Model viewer", skip: "Skip to content", crate: "Crates",
-    original: "Title and description in the original language",
+    title: "Models", skip: "Skip to content", build: "Build", demo: "Demo",
+    search: "Search models", clear: "Clear search", all: "All", category: "Categories",
+    sort: "Sort by", default: "Default order", name: "Name", count: "Fewest triangles",
+    more: "Show more", resetFilters: "Reset filters", empty: "No models yet",
+    noMatches: "No matches", fetching: "Loading catalog…", failed: "Catalog unavailable",
+    notFound: "Page not found", back: "Back to catalog",
+    original: "Translation unavailable. Showing original text.",
   },
 };
 export type Language = keyof typeof labels;
-export function triangles(value: number, lang: Language) {
-  const plural = new Intl.PluralRules(lang).select(value);
-  const unit = lang === "en" ? (plural === "one" ? "triangle" : "triangles")
-    : plural === "one" ? "треугольник" : plural === "few" ? "треугольника" : "треугольников";
-  return value.toLocaleString(lang === "ru" ? "ru-RU" : "en-US") + " " + unit;
+
+export function checkLabels(ui: Record<Language, Record<string, string>>) {
+  if (Object.keys(ui.ru).length !== Object.keys(ui.en).length ||
+      Object.keys(ui.ru).some(key => !ui.ru[key]?.trim() || !ui.en[key]?.trim())) {
+    throw new Error("UI translations");
+  }
 }
+
+export const numbers = { ru: new Intl.NumberFormat("ru-RU"), en: new Intl.NumberFormat("en-US") };
+const rules = { ru: new Intl.PluralRules("ru"), en: new Intl.PluralRules("en") };
+const units = {
+  models: { ru: ["модель", "модели", "моделей"], en: ["model", "models", "models"] },
+  triangles: { ru: ["треугольник", "треугольника", "треугольников"], en: ["triangle", "triangles", "triangles"] },
+};
+
+export function quantity(value: number, lang: Language, unit: keyof typeof units) {
+  const plural = rules[lang].select(value);
+  return numbers[lang].format(value) + " " + units[unit][lang][plural === "one" ? 0 : plural === "few" ? 1 : 2];
+}
+export const triangles = (value: number, lang: Language) => quantity(value, lang, "triangles");

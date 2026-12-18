@@ -15,6 +15,7 @@
     "catalog:public": "node tools/web/build.ts public",
     "catalog:local": "node tools/web/build.ts local",
     "start": "node tools/web/serve.ts public",
+    "start:demo": "node tools/web/serve.ts demo",
     "start:local": "node tools/web/serve.ts local",
     "lint": "eslint apps/web packages tools tests *.config.ts eslint.config.mjs",
     "typecheck": "pnpm run check && pnpm --filter @assetlab/web typecheck",

@@ -4,12 +4,12 @@ import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import assert from "node:assert/strict";
 
-const dir = "work/task-007";
+const dir = "work/task-008";
 mkdirSync(dir, { recursive: true });
 const browser = await chromium.launch({ channel: "chrome" });
 const results = { browser: browser.version(), loads: [], motion: [], cycles: [], errors: [], warnings: [] };
 const save = () => writeFileSync(dir + "/measure.json", JSON.stringify(results, null, 2));
-const base = "http://127.0.0.1:3001/";
+const base = "http://127.0.0.1:" + (process.env.PORT ?? 3001) + "/";
 const viewport = { width: 1440, height: 900 };
 
 function observe() {

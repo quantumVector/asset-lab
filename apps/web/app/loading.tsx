@@ -1,3 +1,8 @@
+"use client";
+
+import { usePreferences } from "./gallery/preferences";
+
 export default function Loading() {
-  return <p role="status">Загружаем каталог…</p>;
+  const { t } = usePreferences();
+  return <p className="notice" role="status">{t.fetching}</p>;
 }
