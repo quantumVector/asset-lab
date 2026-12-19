@@ -42,7 +42,7 @@ U007-01, U007-02, R007-01 и R007-02 закрыты. Подтверждены д
 
 ### TASK-010
 
-**READY FOR RE-REVIEW · REVIEW-010-R02** · [TASK-010-FIX-01](tasks/TASK-010-FIX-01.md) добавляет запись публикации и HTTPS URL в журнал. [R010-01 · P1](reviews/REVIEW-010.md#r010-01--p1--запись-факта-первого-выпуска) ожидает независимой перепроверки. [REVIEW-010 R01](reviews/REVIEW-010.md) подтвердило C1–C4 для сборки `fe6c5d1b47f2`. [Карточка](tasks/TASK-010.md) · [Инструкция размещения и отката](../deploy/cloudflare/README.md).
+**APPROVED** · Пользователь утвердил [TASK-010 и FIX-01](tasks/TASK-010.md#approval-010) по [REVIEW-010-R02](reviews/REVIEW-010-R02.md), 5/5 PASS. R010-01 закрыто. Отдельно разрешено первое размещение утверждённой сборки `fe6c5d1b47f2` в Cloudflare Workers Free / Static Assets. Факт публикации ожидает подтверждения публичной выдачи.
 
 ### История v001
 
