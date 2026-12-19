@@ -5,8 +5,8 @@ import { mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync } from "node
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { prepareCatalog } from "@assetlab/asset-pipeline/catalog";
-import { inventory } from "../../packages/asset-pipeline/bundle.ts";
-import { journal } from "../../packages/asset-schema/index.ts";
+import { bindings, inspectBundle, inventory } from "../../packages/asset-pipeline/bundle.ts";
+import { journal, webCriteriaPath } from "../../packages/asset-schema/index.ts";
 import { appId } from "../../tools/web/release.ts";
 import { put, sha, synthetic } from "../synthetic.ts";
 
@@ -140,6 +140,44 @@ function approved() {
   put(d.log, JSON.stringify(log));
   return { d, log, target, technical, art, web, approval, grant };
 }
+
+test("новые критерии сбрасывают только Web и требуют отдельного решения", () => {
+  const { d, log, grant, web } = approved();
+  const contents = "Автоматизированная проверка Web";
+  put(join(d.repo, webCriteriaPath), contents);
+  d.git("add", webCriteriaPath);
+  const criteriaCommit = d.snapshot();
+  const bundle = inspectBundle(d.root);
+  const verify = () => bindings(d.repo, d.log, bundle.a, bundle.files);
+  expect(verify).toThrow(/действующих критериев Web/);
+  const legacy = { ...web, eventId: "legacy", round: "R02", reviewCommit: criteriaCommit,
+    reportUrl: web.reportUrl.replace(web.reviewCommit, criteriaCommit),
+    evidence: Object.fromEntries(Object.keys(web.evidence).map(path => [path, other])) };
+  put(d.log, JSON.stringify({ ...log, events: [...log.events, legacy] }));
+  expect(verify).toThrow(/Заключение Web требует действующих критериев/);
+
+  const decision = {
+    type: "WEB_CRITERIA_UPDATE", eventId: "criteria", date: grant.date, author: grant.author,
+    assetId: grant.assetId, assetVersion: grant.assetVersion, revision: grant.revision,
+    assetSha256: grant.assetSha256, glbSha256: grant.glbSha256, submissionEventId: grant.submissionEventId,
+    criteriaCommit, criteria: { ...grant.criteria, [webCriteriaPath]: sha(contents) },
+    status: { Technical: "PASS", Artistic: "PASS", Web: "PENDING", Asset: "AWAITING_WEB" },
+  };
+  const proof = JSON.stringify(decision);
+  put(join(d.repo, "criteria.json"), proof);
+  const record = { ...decision, evidence: { "criteria.json": sha(proof) } };
+  put(d.log, JSON.stringify({ ...log, events: [...log.events, record] }));
+  expect(verify().latest).toEqual(decision.status);
+  expect(verify().distributionBuild).toBeUndefined();
+  expect(journal.safeParse({ ...log, events: [...log.events, {
+    ...record, criteria: { ...record.criteria, "rules.md": other },
+  }] }).success).toBe(false);
+  expect(journal.safeParse({ ...log, events: [...log.events, record, {
+    ...grant, eventId: "reuse-grant", criteria: record.criteria,
+  }] }).success).toBe(false);
+  put(join(d.repo, "criteria.json"), "{}");
+  expect(verify).toThrow(/Доказательство criteria.json/);
+});
 
 describe("решения и доставка", () => {
   let sample: ReturnType<typeof approved>;

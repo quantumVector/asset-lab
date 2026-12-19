@@ -1,11 +1,12 @@
 import { parseJson } from "./json.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readFileSync, readdirSync, lstatSync } from "node:fs";
+import { readFileSync, readdirSync, lstatSync, existsSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import {
   journal,
   reportPath,
+  webCriteriaPath,
   manifest,
   metrics,
   recipe,
@@ -153,10 +154,23 @@ export function bindings(repo: string, ledger: string, a: Asset, files: Record<s
   revision(first.reviewBase, "HEAD");
   const verified = [];
   const prior = new Map<string, string>();
+  let currentCriteria = first.criteria;
+  let webCriteriaCommit = first.reviewBase;
   for (const e of events) {
+    if (e.type === "WEB_CRITERIA_UPDATE") {
+      revision(e.criteriaCommit, "HEAD");
+      revision(webCriteriaCommit, e.criteriaCommit);
+      assert.notEqual(e.criteriaCommit, webCriteriaCommit, "Нужна новая ревизия критериев Web");
+      webCriteriaCommit = e.criteriaCommit;
+      currentCriteria = e.criteria;
+    }
     if (e.type === "GATE_REVIEW") {
       revision(e.reviewedCommit, e.reviewCommit);
       revision(e.reviewCommit, "HEAD");
+      if (e.gate === "Web" && !Object.hasOwn(e.criteria, webCriteriaPath)) {
+        assert(!git("ls-tree", "--name-only", e.reviewCommit, "--", webCriteriaPath).length,
+          "Заключение Web требует действующих критериев");
+      }
       const previous = prior.get(e.gate);
       if (previous) {
         assert.notEqual(e.reviewCommit, previous, "Нужна новая ревизия заключения");
@@ -168,8 +182,12 @@ export function bindings(repo: string, ledger: string, a: Asset, files: Record<s
         "В проверенной ревизии отсутствует передача комплекта");
     }
     for (const [path, expected] of Object.entries(e.criteria)) {
-      assert.equal(hash(regular(repo, path)), expected, "Критерий " + path);
-      if (e.type === "GATE_REVIEW")
+      const actual = path === webCriteriaPath
+        ? sha(git("show", webCriteriaCommit + ":" + path))
+        : hash(regular(repo, path));
+      assert.equal(actual, expected, "Критерий " + path);
+      // Сборка может предшествовать решению о новых критериях Web.
+      if (e.type === "GATE_REVIEW" && path !== webCriteriaPath)
         assert.equal(sha(git("show", e.reviewedCommit + ":" + path)), expected, "Критерий ревизии " + path);
     }
     for (const [path, expected] of Object.entries(e.evidence)) {
@@ -177,7 +195,7 @@ export function bindings(repo: string, ledger: string, a: Asset, files: Record<s
       const bytes = commit ? git("show", commit + ":" + path) : readFileSync(regular(repo, path));
       const measured = sha(bytes);
       assert.equal(measured, expected, "Доказательство " + path);
-      if (e.type === "ASSET_APPROVAL" || e.type === "DISTRIBUTION") {
+      if (e.type === "WEB_CRITERIA_UPDATE" || e.type === "ASSET_APPROVAL" || e.type === "DISTRIBUTION") {
         const { evidence, ...decision } = e;
         assert.equal(Object.keys(evidence).length, 1, "Один документ решения");
         const proof = parseJson(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
@@ -193,12 +211,20 @@ export function bindings(repo: string, ledger: string, a: Asset, files: Record<s
     }
   }
   const last = events.at(-1)!;
+  const currentWeb = currentCriteria[webCriteriaPath];
+  if (currentWeb) {
+    assert.equal(hash(regular(repo, webCriteriaPath)), currentWeb, "Действующий критерий Web");
+    assert.equal(sha(git("show", "HEAD:" + webCriteriaPath)), currentWeb, "Критерий Web в HEAD");
+  } else if (last.type === "DISTRIBUTION" && last.distributionAuthorized) {
+    assert(!git("ls-tree", "--name-only", "HEAD", "--", webCriteriaPath).length &&
+      !existsSync(join(repo, webCriteriaPath)), "Разрешение выпуска требует действующих критериев Web");
+  }
   return {
     event: first.eventId,
     latest: last.status,
     ...(last.type === "DISTRIBUTION" && last.distributionAuthorized && { distributionBuild: last.targetBuild }),
     verified,
-    criteria: first.criteria,
+    criteria: currentCriteria,
     evidence: first.evidence,
   };
 }

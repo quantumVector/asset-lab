@@ -275,6 +275,10 @@ export function reportPath(e: Review) {
 // Отдельные события не меняют первую передачу и результаты прошедших раундов.
 const target = { ...event, submissionEventId: text, targetBuild: sha256 };
 const build = z.strictObject({ ...target, type: z.literal("TARGET_BUILD") });
+export const webCriteriaPath = "docs/WEB_QUALITY_GATE.md";
+const webCriteriaUpdate = z.strictObject({
+  ...event, type: z.literal("WEB_CRITERIA_UPDATE"), submissionEventId: text, criteriaCommit: commit,
+});
 const approval = z.strictObject({
   ...target, type: z.literal("ASSET_APPROVAL"), userApproval: z.literal(true),
   reviews: z.record(gate, text),
@@ -287,7 +291,7 @@ export const journal = z
   .strictObject({
     schemaVersion: z.literal("1"),
     pathBase: z.literal("repository"),
-    events: z.array(z.discriminatedUnion("type", [submission, review, build, approval, permission])).min(1),
+    events: z.array(z.discriminatedUnion("type", [submission, review, build, webCriteriaUpdate, approval, permission])).min(1),
   })
   .superRefine(({ events }, ctx) => {
     const seen = new Set<string>();
@@ -326,7 +330,21 @@ export const journal = z
         fail("Ссылка на передачу");
         continue;
       }
-      if (e.type !== "GATE_REVIEW") {
+      if (e.type === "WEB_CRITERIA_UPDATE") {
+        const digest = e.criteria[webCriteriaPath];
+        const expected = { ...s.criteria, [webCriteriaPath]: digest };
+        if (!digest || digest === s.criteria[webCriteriaPath] ||
+          Object.keys(expected).length !== Object.keys(e.criteria).length ||
+          Object.entries(expected).some(([path, value]) => value !== e.criteria[path]) ||
+          s.criteriaByGate.Technical.includes(webCriteriaPath) || s.criteriaByGate.Artistic.includes(webCriteriaPath)) {
+          fail("Новая версия критериев Web");
+          continue;
+        }
+        s.criteria = e.criteria;
+        if (!s.criteriaByGate.Web.includes(webCriteriaPath)) s.criteriaByGate.Web.push(webCriteriaPath);
+        s.status.Web = "PENDING";
+        approvals.delete(key);
+      } else if (e.type !== "GATE_REVIEW") {
         if (Object.keys(e.criteria).length !== Object.keys(s.criteria).length ||
             Object.keys(s.criteria).some((p) => s.criteria[p] !== e.criteria[p])) fail("Критерии решения");
         if (e.type === "TARGET_BUILD") {
