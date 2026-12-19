@@ -35,4 +35,4 @@ The [production experiment](experiments/infra-002/reports/REPORT.md) took a crat
 
 The working documentation is in Russian. Start with the [project brief](docs/PROJECT.md), [current status](docs/STATUS.md), and [roadmap](docs/ROADMAP.md). See the [architecture](docs/ARCHITECTURE.md), [asset standards](docs/ASSET_STANDARDS.md), [quality gates](docs/QUALITY_GATES.md), and [contribution workflow](AGENTS.md) for details.
 
-AssetLab is intended to be open source. Code and content licenses are pending. No reuse permissions are specified here.
+AssetLab is a public portfolio of original 3D models. All rights are reserved for the assets. After approval and separate release authorization, the interactive gallery may deliver GLB files and previews for viewing. Source scenes, standalone textures, recipes, and working files remain private. The portfolio grants no permission to reuse, modify, or redistribute the assets.

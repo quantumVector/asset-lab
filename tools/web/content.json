@@ -12,6 +12,19 @@
         "title": "Seed Post",
         "description": "A closed seed crate with runners, recessed handles, a steel latch and a golden emblem."
       }
+    },
+    {
+      "id": "wooden-crate-a",
+      "version": "v002",
+      "assetSha256": "b1013e0c4324f2f8631d8d242570e16a67acb6b3cfe5d7010b1968b3f1c99157",
+      "ru": {
+        "title": "Семенная почта",
+        "description": "Закрытый ящик для семян с полозьями, глухими хватами, стальной защёлкой и золотистой меткой."
+      },
+      "en": {
+        "title": "Seed Post",
+        "description": "A closed seed crate with runners, recessed handles, a steel latch and a golden emblem."
+      }
     }
   ],
   "categories": [
