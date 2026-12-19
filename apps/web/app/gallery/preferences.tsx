@@ -29,7 +29,7 @@ export function usePreferences() {
       document.documentElement.lang = value;
     }
   }
-  const controls = <div className="preferences">
+  const controls = <div key="preferences" className="preferences">
     <div role="group" aria-label={t.language}>
       {(["ru", "en"] as const).map(l => <button key={l} aria-pressed={lang === l}
         onClick={() => select("lang", l)}>{l.toUpperCase()}</button>)}

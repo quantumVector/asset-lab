@@ -102,7 +102,9 @@ button[aria-pressed=true] {
 }
 .viewer::backdrop { background: var(--scrim); }
 .viewer-container {
-  display: flex; flex-direction: column; max-height: 96dvh; overflow: auto;
+  position: relative; display: flex; flex-direction: column; max-height: 96dvh; overflow: auto;
+  /* Прокручиваем название. Закреплены только кнопки с отступами и обводкой. */
+  scroll-padding-block: calc(var(--target) + 16px) 8px;
   background: var(--surface); overscroll-behavior: contain; overflow-wrap: anywhere;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
@@ -110,17 +112,20 @@ button[aria-pressed=true] {
 .viewer[data-mode-view=window], .viewer[data-mode-view=window] .viewer-container, .viewer-container:fullscreen {
   width: 100%; height: 100dvh; max-height: none; border-radius: 0;
 }
-.viewer-heading {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 16px 20px;
-}
+.viewer-heading { display: contents; }
 .viewer-heading p { margin-top: 4px; }
 .viewer-nav {
-  flex: none; align-self: flex-start; background: var(--surface); border-radius: 8px;
-  max-width: 100%;
+  position: sticky; top: 0; z-index: 1; flex: none; align-self: flex-start;
+  background: var(--surface); border-radius: 8px; max-width: 100%;
 }
 .viewer-stage {
-  position: relative; background: var(--preview); height: clamp(170px, 60dvh, 570px);
+  --stage-height: clamp(170px, 60dvh, 570px);
+  position: relative; background: var(--preview); height: var(--stage-height);
   display: grid; place-items: center;
+}
+/* При высокой шапке оставляем в окне всю сцену вплоть до минимальной высоты. */
+.viewer[data-mode-view=normal] .viewer-stage {
+  max-height: max(170px, 96dvh - var(--stage-top, 0px) - env(safe-area-inset-bottom));
 }
 .viewer[data-mode-view=window] .viewer-stage, .viewer-container:fullscreen .viewer-stage { flex-grow: 1; }
 .viewport, .viewport canvas, .viewer-stage img {
@@ -148,14 +153,12 @@ dl > div { display: flex; flex-wrap: wrap; gap: 4px 16px; padding-block: 4px; }
   h1 { font-size: 1.3125rem; }
   h2 { font-size: 1.0625rem; }
   .viewer { width: 96vw; }
-  .viewer-heading, .viewer-info { padding: 12px; }
+  .viewer-info { padding: 12px; }
   .viewer-stage { height: max(170px, 48dvh); }
 }
 @media (max-width: 520px), (max-height: 650px) {
-  .viewer-heading { display: contents; }
   .viewer-heading > div:first-child { padding: 12px; padding-bottom: 8px; }
-  .viewer-nav { position: sticky; top: 0; z-index: 1; margin-left: auto; padding: 4px 12px; }
-  .viewer-container { scroll-padding-top: 60px; }
+  .viewer-nav { margin-left: auto; padding: 4px 12px; }
   /* R007-03. Резерв для обводки над последними полями даже при 200%. */
   .viewer-info dl > div { padding-block: 1px; gap: 0 12px; }
   .viewer-info dt { min-width: min(7rem, 100%); }
@@ -164,9 +167,19 @@ dl > div { display: flex; flex-wrap: wrap; gap: 4px 16px; padding-block: 4px; }
   button { border: 1px solid ButtonText; }
   button[aria-pressed=true] { border-bottom: 3px double Highlight; }
 }
-@media (min-width: 521px) and (min-height: 651px) {
-  .viewer-heading { position: sticky; top: 0; z-index: 1; background: var(--surface); }
-  .viewer-container { scroll-padding-top: 96px; }
+@media (width > 520px) and (height > 650px) {
+  .viewer-container {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .viewer-heading > div:first-child { padding: 16px 8px 16px 20px; }
+  .viewer-nav { margin: 12px 16px 12px 0; padding: 4px; }
+  .viewer-container > :not(.viewer-heading) { grid-column: 1 / -1; }
+  .viewer[data-mode-view=window] .viewer-container, .viewer-container:fullscreen {
+    grid-template-rows: auto 1fr auto auto auto;
+  }
+  .viewer[data-mode-view=window] .viewer-stage, .viewer-container:fullscreen .viewer-stage {
+    height: auto; min-height: var(--stage-height);
+  }
 }
 
 .notice { margin: 3rem auto; text-align: center; width: var(--width-page); }
@@ -180,6 +193,7 @@ button[title] { position: relative; }
     border-radius: var(--radius-control); font: .8125rem/1.125rem var(--font-ui);
     pointer-events: none;
   }
+  .viewer button[title]::after { margin-top: 4px; }
   .viewer-tools button[title]:is(:focus-visible,:hover):not(:disabled):has(svg:only-child)::after {
     left: 0; right: auto;
   }

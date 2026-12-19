@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AssetViewer } from "./viewer/asset-viewer";
 import { Icon } from "./viewer/icons";
 import { numbers, quantity } from "./viewer/labels";
@@ -11,7 +11,28 @@ import { usePreferences } from "./gallery/preferences";
 import { pageSize, results, type Order } from "./gallery/search";
 import "./gallery.css";
 
+// Порядок DOM следует тем же условиям CSS, включая перенос при увеличении текста.
+function useReadingOrder() {
+  const bar = useRef<HTMLDivElement>(null);
+  const [preferencesFirst, setPreferencesFirst] = useState(false);
+  const [sortFirst, setSortFirst] = useState(false);
+  useLayoutEffect(() => {
+    const element = bar.current!;
+    const read = () => {
+      const style = getComputedStyle(element);
+      setPreferencesFirst(style.getPropertyValue("--preferences-first").trim() === "1");
+      setSortFirst(style.getPropertyValue("--sort-first").trim() === "1");
+    };
+    read();
+    const observer = new ResizeObserver(read);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  return { bar, preferencesFirst, sortFirst };
+}
+
 export default function Home() {
+  const { bar, preferencesFirst, sortFirst } = useReadingOrder();
   const { lang, t, controls, demo } = usePreferences();
   const { data, failed, retry } = useGallery();
   const [input, setInput] = useState("");
@@ -63,11 +84,22 @@ export default function Home() {
     };
   }, []);
 
+  const sort = <label key="sort" className="picker sort">
+    <span aria-hidden="true">{t[order]}</span>
+    <select aria-label={t.sort} value={order} onChange={e => {
+      setOrder(e.target.value as Order);
+      setLimit(pageSize);
+    }}>
+      {(["default", "name", "count"] as const).map(key => <option key={key} value={key}>{t[key]}</option>)}
+    </select>
+  </label>;
+
   return <>
     <a href="#main" className="skip">{t.skip}</a>
     <header>
-      <div className="bar">
+      <div ref={bar} className="bar">
         <Link href="/" className="brand"><Icon name="cube" />AssetLab{demo && <small>{t.demo}</small>}</Link>
+        {preferencesFirst && controls}
         <div className="search" role="search">
           <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
             strokeWidth="1.75" strokeLinecap="round"><circle cx="10" cy="10" r="7" /><path d="m15 15 6 6" /></svg>
@@ -81,7 +113,7 @@ export default function Home() {
           {input ? <button title={t.clear} aria-label={t.clear} onClick={clear}><Icon name="close" /></button>
             : <kbd aria-hidden="true">/</kbd>}
         </div>
-        {controls}
+        {!preferencesFirst && controls}
       </div>
     </header>
     <main id="main" tabIndex={-1}>
@@ -94,6 +126,7 @@ export default function Home() {
           </span>
         </div>
         {data && data.rows.length > 0 && <>
+          {sortFirst && sort}
           <div className="categories" role="group" aria-label={t.category}>
             <button aria-pressed={!category} onClick={() => choose("")}>{t.all}</button>
             {data.keys.length <= 6 ? data.keys.map(key => <button key={key} aria-pressed={category === key}
@@ -106,15 +139,7 @@ export default function Home() {
                 </select>
               </label>}
           </div>
-          <label className="picker sort">
-            <span aria-hidden="true">{t[order]}</span>
-            <select aria-label={t.sort} value={order} onChange={e => {
-              setOrder(e.target.value as Order);
-              setLimit(pageSize);
-            }}>
-              {(["default", "name", "count"] as const).map(key => <option key={key} value={key}>{t[key]}</option>)}
-            </select>
-          </label>
+          {!sortFirst && sort}
         </>}
       </div>
       {data?.untranslated && <p className="warning" role="status"><span aria-hidden="true">⚠</span> {t.original}</p>}
@@ -128,7 +153,7 @@ export default function Home() {
         !items.length ? <section className="notice">
           <h2>{t.noMatches}</h2>
           <button className="action" onClick={() => { choose(""); clear(); }}>{t.resetFilters}</button>
-        </section> : <Cards items={items} repeated={data.repeated[lang]} limit={limit} lang={lang}
+        </section> : <Cards heading={heading} items={items} repeated={data.repeated[lang]} limit={limit} lang={lang}
           open={open} more={() => setLimit(n => n + pageSize)} />}
       {data?.buildId && <p className="build caption" title={data.buildId}>{t.build} / {data.buildId.slice(0, 12)}</p>}
       {start !== undefined && <AssetViewer items={items} start={start} lang={lang}

@@ -1,10 +1,11 @@
-import { memo, useLayoutEffect, useRef, useState } from "react";
+import { memo, useCallback, useLayoutEffect, useRef, useState, type RefCallback, type RefObject } from "react";
 import { assetKey } from "@assetlab/asset-schema/catalog";
 import { labels, numbers, triangles, type Language } from "../viewer/labels";
 import { Icon } from "../viewer/icons";
 import type { Asset } from "../viewer/model";
 
 type Props = {
+  track: RefCallback<HTMLButtonElement>;
   item: Asset;
   lang: Language;
   position: number;
@@ -13,11 +14,11 @@ type Props = {
   open: (position: number) => void;
 };
 
-const Card = memo(function Card({ item, lang, position, eager, duplicate, open }: Props) {
+const Card = memo(function Card({ track, item, lang, position, eager, duplicate, open }: Props) {
   const [missing, setMissing] = useState(false);
   const t = labels[lang];
   return <li>
-    <button className="card launcher action" aria-haspopup="dialog"
+    <button ref={track} className="card launcher action" aria-haspopup="dialog"
       aria-label={[t.open, item.title, item.version, triangles(item.triangles, lang)].join(", ")}
       onClick={e => {
         e.currentTarget.focus({ preventScroll: true });
@@ -44,10 +45,19 @@ const Card = memo(function Card({ item, lang, position, eager, duplicate, open }
   </li>;
 });
 
-export function Cards({ items, repeated, limit, lang, open, more }: {
+export function Cards({ heading, items, repeated, limit, lang, open, more }: {
+  heading: RefObject<HTMLHeadingElement | null>;
   items: Asset[]; repeated: Set<string>; limit: number; lang: Language;
   open: Props["open"]; more: () => void;
 }) {
+  // React отсоединяет ref до удаления кнопки. Переводим только оставшийся на ней
+  // фокус, в том числе если выдача обновилась уже после возврата из диалога.
+  const track = useCallback((button: HTMLButtonElement | null) => {
+    if (!button) return;
+    return () => {
+      if (document.activeElement === button) heading.current?.focus({ preventScroll: true });
+    };
+  }, [heading]);
   const grid = useRef<HTMLUListElement>(null);
   const next = useRef<number | null>(null);
   const [columns, setColumns] = useState(1);
@@ -67,7 +77,7 @@ export function Cards({ items, repeated, limit, lang, open, more }: {
   }, [limit]);
   return <>
     <ul ref={grid} className="cards">
-      {items.slice(0, limit).map((item, i) => <Card key={assetKey(item)} item={item}
+      {items.slice(0, limit).map((item, i) => <Card key={assetKey(item)} track={track} item={item}
         position={i} lang={lang} eager={i < columns} duplicate={repeated.has(item.title)} open={open} />)}
     </ul>
     {limit < items.length && <button className="more" onClick={() => {

@@ -136,6 +136,8 @@ export function useDialog(fallback: RefObject<HTMLElement | null>, onClose: () =
       release();
       onClose();
       requestAnimationFrame(() => {
+        // Между close и раскладкой пользователь уже мог перейти, например, в поиск.
+        if (document.activeElement !== document.body && document.activeElement !== opener) return;
         window.scrollTo({ left: x, top: y, behavior: "instant" });
         (opener?.isConnected && opener !== document.body ? opener : fallback.current)?.focus({ preventScroll: true });
       });
@@ -148,7 +150,15 @@ export function useDialog(fallback: RefObject<HTMLElement | null>, onClose: () =
     document.addEventListener("fullscreenchange", sync);
     element.showModal();
     close.current!.focus({ preventScroll: true });
+
+    // У заголовка и навигации одна строка или две. offsetTop не зависит от прокрутки.
+    const stage = panel.querySelector<HTMLElement>(".viewer-stage")!;
+    const fit = () => stage.style.setProperty("--stage-top", stage.offsetTop + "px");
+    fit();
+    const observer = new ResizeObserver(fit);
+    for (const part of panel.querySelectorAll(".viewer-heading > div")) observer.observe(part);
     return () => {
+      observer.disconnect();
       alive = false;
       release();
       element.removeEventListener("cancel", cancel);
