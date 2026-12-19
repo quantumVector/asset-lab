@@ -38,11 +38,11 @@ U007-01, U007-02, R007-01 и R007-02 закрыты. Подтверждены д
 
 ### TASK-009
 
-[APPROVAL-009](tasks/TASK-009.md#approval-009) · TASK-009 и `wooden-crate-a/v002` **APPROVED** по [REVIEW-009](reviews/REVIEW-009.md) (7/7) и [REVIEW-009-WEB R03](reviews/REVIEW-009-R03-WEB.md) (6/6 на `fe6c5d1b47f2`). Technical, Artistic и Web **PASS**; R004-T01 и R003C-02 закрыты для v002. Пользователь отдельно разрешил выпуск GLB и PNG-превью в портфолио AssetLab с атрибуцией. Публичный отбор содержит только v002, состав и открытие модели проверены локально. Deployment отложен.
+[APPROVAL-009](tasks/TASK-009.md#approval-009) · TASK-009 и `wooden-crate-a/v002` **APPROVED** по [REVIEW-009](reviews/REVIEW-009.md) (7/7) и [REVIEW-009-WEB R03](reviews/REVIEW-009-R03-WEB.md) (6/6 на `fe6c5d1b47f2`). Technical, Artistic и Web **PASS**; R004-T01 и R003C-02 закрыты для v002. Пользователь отдельно разрешил выпуск GLB и PNG-превью в портфолио AssetLab с атрибуцией. Публичный отбор содержит только v002. Выпуск подтверждён в [TASK-010](tasks/TASK-010.md#первый-публичный-выпуск).
 
 ### TASK-010
 
-**APPROVED** · Пользователь утвердил [TASK-010 и FIX-01](tasks/TASK-010.md#approval-010) по [REVIEW-010-R02](reviews/REVIEW-010-R02.md), 5/5 PASS. R010-01 закрыто. Отдельно разрешено первое размещение утверждённой сборки `fe6c5d1b47f2` в Cloudflare Workers Free / Static Assets. Факт публикации ожидает подтверждения публичной выдачи.
+**APPROVED** · Пользователь утвердил [TASK-010 и FIX-01](tasks/TASK-010.md#approval-010) по [REVIEW-010-R02](reviews/REVIEW-010-R02.md), 5/5 PASS. R010-01 закрыто. Отдельно разрешено первое размещение утверждённой сборки `fe6c5d1b47f2` в Cloudflare Workers Free / Static Assets. [AssetLab](https://assetlab.payned.workers.dev) доступен публично. Smoke-test прошёл, событие `PUBLICATION` зарегистрировано. [Доказательства выпуска](tasks/TASK-010.md#первый-публичный-выпуск).
 
 ### История v001
 

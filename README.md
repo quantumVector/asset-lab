@@ -4,7 +4,7 @@ AssetLab is a project for building a library of original, stylized fantasy envir
 
 ## Current state
 
-The repository includes a [local production pipeline](tools/pipeline/README.md) and a [read-only web foundation](docs/WEB.md). The public catalog starts empty. The viewer and gallery are planned.
+The repository includes a [local production pipeline](tools/pipeline/README.md) and a [read-only web foundation](docs/WEB.md). The [public gallery](https://assetlab.payned.workers.dev) includes an interactive 3D viewer and the approved `wooden-crate-a/v002` asset.
 
 Use Node.js 24.x or 26.x and pnpm 12.10.1 from the repository root.
 
