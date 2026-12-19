@@ -123,9 +123,9 @@ button[aria-pressed=true] {
   position: relative; background: var(--preview); height: var(--stage-height);
   display: grid; place-items: center;
 }
-/* При высокой шапке оставляем в окне всю сцену вплоть до минимальной высоты. */
+/* В обычном диалоге вся сцена помещается под шапкой даже при крупном тексте. */
 .viewer[data-mode-view=normal] .viewer-stage {
-  max-height: max(170px, 96dvh - var(--stage-top, 0px) - env(safe-area-inset-bottom));
+  max-height: max(1px, 96dvh - var(--stage-top, 0px) - env(safe-area-inset-bottom));
 }
 .viewer[data-mode-view=window] .viewer-stage, .viewer-container:fullscreen .viewer-stage { flex-grow: 1; }
 .viewport, .viewport canvas, .viewer-stage img {

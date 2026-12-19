@@ -125,6 +125,61 @@ for (const lang of ["ru", "en"]) for (const theme of ["light", "dark"] as const)
       }
     }
   });
+
+  test(`R008-02 · первый кадр в низком окне · ${lang} ${theme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await page.goto(demo);
+    await page.getByText(lang.toUpperCase(), { exact: true }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-mode", theme);
+    const cactus = page.locator(".card").nth(13);
+    const title = page.locator("#asset-title");
+    const longTitle = await cactus.locator(".name > span").innerText();
+    const shortTitle = await page.locator(".card").nth(12).locator(".name > span").innerText();
+    const viewport = page.locator(".viewport");
+    const dialog = page.locator("dialog");
+
+    for (const [width, height] of [[780,360],[779,359],[781,361],[360,780],[320,560]]) {
+      await page.setViewportSize({ width, height });
+      for (const scale of [100, 200]) {
+        await page.evaluate(value => { document.documentElement.style.fontSize = `${value}%`; }, scale);
+        await cactus.press("Enter");
+        for (const [index, expectedTitle] of [longTitle, shortTitle, longTitle].entries()) {
+          await expect(title).toHaveText(expectedTitle);
+          await expect(viewport).toHaveAttribute("data-state", "ready");
+          const frame = await viewport.evaluate(scene => {
+            const panel = scene.closest(".viewer-container")!;
+            const bounds = panel.getBoundingClientRect();
+            const box = scene.querySelector("canvas")!.getBoundingClientRect();
+            const heading = panel.querySelector("h2")!;
+            const name = heading.getBoundingClientRect();
+            return {
+              scroll: panel.scrollTop,
+              height: box.height,
+              bottomGap: bounds.bottom - box.bottom,
+              titleVisible: name.top >= bounds.top && name.bottom <= box.top &&
+                heading.scrollHeight === heading.clientHeight && heading.scrollWidth === heading.clientWidth,
+              canvasVisible: [box.top + 1, box.bottom - 1].every(y =>
+                scene.contains(document.elementFromPoint(box.left + box.width / 2, y))),
+            };
+          });
+          const label = `${width}×${height} ${scale}% · ${index}`;
+          expect.soft(frame.height, label).toBeGreaterThan(0);
+          expect.soft(frame.bottomGap, label).toBeGreaterThanOrEqual(-0.5);
+          expect.soft(frame, label).toMatchObject({ scroll: 0, titleVisible: true, canvasVisible: true });
+          if (index < 2) await page.keyboard.press(index === 0 ? "ArrowLeft" : "ArrowRight");
+        }
+        const close = dialog.locator(".viewer-nav button").last();
+        await expect(close).toBeFocused();
+        expect(await focusedBox(page)).toMatchObject({ hit: true, outline: "2px" });
+        await page.keyboard.press("Tab");
+        await expect(viewport).toBeFocused();
+        expect(await focusedBox(page)).toMatchObject({ hit: true, outline: "2px" });
+        await page.keyboard.press("Escape");
+        await expect(dialog).toHaveCount(0);
+        await expect(cactus).toBeFocused();
+      }
+    }
+  });
 }
 
 test("R008-03 · Tab и Shift+Tab по строкам до первой карточки", async ({ page }) => {
