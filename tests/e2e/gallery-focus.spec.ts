@@ -90,8 +90,9 @@ for (const lang of ["ru", "en"]) for (const theme of ["light", "dark"] as const)
         const panel = page.locator(".viewer-container");
         expect(await panel.evaluate(el => {
           const h = el.querySelector("h2")!;
+          const titleFits = el.hasAttribute("data-compact") || h.scrollWidth === h.clientWidth;
           return el.scrollWidth === el.clientWidth && h.scrollHeight === h.clientHeight &&
-            h.scrollWidth === h.clientWidth && h.getBoundingClientRect().top >= el.getBoundingClientRect().top;
+            titleFits && h.getBoundingClientRect().top >= el.getBoundingClientRect().top;
         })).toBe(true);
         const controls = page.locator("dialog button:enabled, dialog .viewport, dialog summary");
         const initial = await panel.evaluate(el => {
@@ -128,54 +129,98 @@ for (const lang of ["ru", "en"]) for (const theme of ["light", "dark"] as const)
 
   test(`R008-02 · первый кадр в низком окне · ${lang} ${theme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: theme });
-    await page.goto(demo);
-    await page.getByText(lang.toUpperCase(), { exact: true }).click();
-    await expect(page.locator("html")).toHaveAttribute("data-mode", theme);
+    await page.addInitScript(() => {
+      document.addEventListener("assetlab-frame", event => {
+        if (!(event.target instanceof HTMLCanvasElement)) return;
+        const canvas = event.target;
+        const scene = canvas.parentElement!;
+        const frame = (event as CustomEvent).detail;
+        scene.dataset.frame = JSON.stringify(frame);
+        if (canvas.dataset.firstFrame) return;
+        const panel = canvas.closest(".viewer-container")!;
+        const bounds = panel.getBoundingClientRect();
+        const box = canvas.getBoundingClientRect();
+        const close = panel.querySelector(".viewer-nav button:last-child")!.getBoundingClientRect();
+        canvas.dataset.firstFrame = JSON.stringify({
+          scroll: panel.scrollTop, height: box.height, bottomGap: bounds.bottom - box.bottom,
+          closeVisible: close.top >= bounds.top && close.bottom <= box.top && close.right <= bounds.right,
+          sceneVisible: [box.top + 1, box.bottom - 1].every(y =>
+            scene.contains(document.elementFromPoint(box.left + box.width / 2, y))),
+          fov: frame.fov,
+        });
+      });
+    });
     const cactus = page.locator(".card").nth(13);
-    const title = page.locator("#asset-title");
-    const longTitle = await cactus.locator(".name > span").innerText();
-    const shortTitle = await page.locator(".card").nth(12).locator(".name > span").innerText();
     const viewport = page.locator(".viewport");
-    const dialog = page.locator("dialog");
+    const dialog = page.getByRole("dialog");
+    const close = dialog.locator(".viewer-nav button").last();
+    const heading = dialog.locator("#asset-title");
+    const panel = dialog.locator(".viewer-container");
 
-    for (const [width, height] of [[780,360],[779,359],[781,361],[360,780],[320,560]]) {
-      await page.setViewportSize({ width, height });
-      for (const scale of [100, 200]) {
+    const stressTitle = lang === "ru"
+      ? "Колючий кактус в расписном терракотовом горшке с подставкой из кованого железа для оранжереи и зимнего сада загородного дома"
+      : "Prickly cactus in a hand painted terracotta planter with a wrought iron stand for the conservatory and winter garden of a country house";
+    for (const stress of [false, true]) {
+      if (stress) await page.route("**/catalog/translations.json", async route => {
+        const response = await route.fetch();
+        const json = await response.json();
+        json.assets[13][lang].title = stressTitle;
+        await route.fulfill({ response, json });
+      });
+      await page.goto(demo);
+      await page.getByText(lang.toUpperCase(), { exact: true }).click();
+      await expect(page.locator("html")).toHaveAttribute("data-mode", theme);
+      const longTitle = await cactus.locator(".name > span").innerText();
+      if (stress) expect(longTitle).toBe(stressTitle);
+      const shortTitle = await page.locator(".card").nth(12).locator(".name > span").innerText();
+      const sizes = stress ? [[780,360],[568,320],[320,560],[430,220]] :
+        [[779,359],[780,360],[781,361],[568,320],[360,780],[320,560]];
+      for (const [width, height] of sizes) for (const scale of stress ? [200] : [100, 200]) {
+        await page.setViewportSize({ width, height });
         await page.evaluate(value => { document.documentElement.style.fontSize = `${value}%`; }, scale);
         await cactus.press("Enter");
         for (const [index, expectedTitle] of [longTitle, shortTitle, longTitle].entries()) {
-          await expect(title).toHaveText(expectedTitle);
+          await expect(dialog).toHaveAccessibleName(expectedTitle);
           await expect(viewport).toHaveAttribute("data-state", "ready");
-          const frame = await viewport.evaluate(scene => {
-            const panel = scene.closest(".viewer-container")!;
-            const bounds = panel.getBoundingClientRect();
-            const box = scene.querySelector("canvas")!.getBoundingClientRect();
-            const heading = panel.querySelector("h2")!;
-            const name = heading.getBoundingClientRect();
-            return {
-              scroll: panel.scrollTop,
-              height: box.height,
-              bottomGap: bounds.bottom - box.bottom,
-              titleVisible: name.top >= bounds.top && name.bottom <= box.top &&
-                heading.scrollHeight === heading.clientHeight && heading.scrollWidth === heading.clientWidth,
-              canvasVisible: [box.top + 1, box.bottom - 1].every(y =>
-                scene.contains(document.elementFromPoint(box.left + box.width / 2, y))),
-            };
-          });
-          const label = `${width}×${height} ${scale}% · ${index}`;
-          expect.soft(frame.height, label).toBeGreaterThan(0);
+          const frame = JSON.parse((await viewport.locator("canvas").getAttribute("data-first-frame"))!);
+          const label = `${width}×${height} ${scale}% · ${stress ? "длинный перевод" : "демо"} · ${index}`;
+          expect.soft(frame.height, label).toBeGreaterThanOrEqual(Math.min(169, height * 0.62));
           expect.soft(frame.bottomGap, label).toBeGreaterThanOrEqual(-0.5);
-          expect.soft(frame, label).toMatchObject({ scroll: 0, titleVisible: true, canvasVisible: true });
+          expect.soft(frame, label).toMatchObject({ scroll: 0, closeVisible: true, sceneVisible: true, fov: 30 });
           if (index < 2) await page.keyboard.press(index === 0 ? "ArrowLeft" : "ArrowRight");
         }
-        const close = dialog.locator(".viewer-nav button").last();
         await expect(close).toBeFocused();
         expect(await focusedBox(page)).toMatchObject({ hit: true, outline: "2px" });
         await page.keyboard.press("Tab");
         await expect(viewport).toBeFocused();
-        expect(await focusedBox(page)).toMatchObject({ hit: true, outline: "2px" });
+        const focus = await focusedBox(page);
+        expect.soft(focus).toMatchObject({ hit: true, outline: "2px" });
+        expect.soft(focus.gap).toBeGreaterThanOrEqual(-0.5);
+        if (stress) {
+          await expect(panel).toHaveAttribute("data-compact", "");
+          await expect(heading).toHaveCSS("text-overflow", "ellipsis");
+          await page.keyboard.press("ArrowRight");
+          await page.keyboard.press("+");
+          await expect.poll(async () => JSON.parse((await viewport.getAttribute("data-frame"))!))
+            .toMatchObject({ fov: 30, azimuth: 42, zoom: 1.18 });
+          const summary = panel.locator("summary");
+          const fullTitle = panel.locator("details").getByText(longTitle, { exact: true });
+          await expect(fullTitle).toBeHidden();
+          await summary.press("Enter");
+          await fullTitle.scrollIntoViewIfNeeded();
+          await expect(fullTitle).toBeInViewport();
+          await expect(close).toBeInViewport({ ratio: 0.99 });
+          if (width === 430) {
+            await page.setViewportSize({ width: 1280, height: 1000 });
+            await expect(panel).not.toHaveAttribute("data-compact", "");
+            await expect(heading).toHaveCSS("white-space", "normal");
+            await page.setViewportSize({ width, height });
+            await expect(panel).toHaveAttribute("data-compact", "");
+            await expect(summary).toBeFocused();
+          }
+        }
         await page.keyboard.press("Escape");
-        await expect(dialog).toHaveCount(0);
+        await expect(page.locator("dialog")).toHaveCount(0);
         await expect(cactus).toBeFocused();
       }
     }

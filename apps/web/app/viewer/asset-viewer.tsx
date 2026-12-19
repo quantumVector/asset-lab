@@ -31,6 +31,29 @@ export function AssetViewer({ items, start, lang, fallback, untranslated, onClos
   const item = list[index], t = labels[lang], ready = status === "ready";
   const number = new Intl.NumberFormat(lang === "ru" ? "ru-RU" : "en-US");
 
+  useLayoutEffect(() => {
+    const panel = container.current!;
+    const stage = scene.current!.parentElement!;
+    const parts = panel.querySelectorAll(".viewer-heading > div");
+    function fitHeading() {
+      // Всегда примеряем полную шапку, в том числе после смены модели и увеличения окна.
+      panel.removeAttribute("data-compact");
+      const bottom = stage.getBoundingClientRect().bottom + panel.scrollTop;
+      const inset = parseFloat(getComputedStyle(panel).paddingBottom);
+      panel.toggleAttribute("data-compact", bottom + inset > panel.getBoundingClientRect().bottom + 0.5);
+    }
+    fitHeading();
+    const observer = new ResizeObserver(fitHeading);
+    for (const part of [panel, stage, ...parts]) observer.observe(part);
+    window.addEventListener("resize", fitHeading);
+    document.fonts.addEventListener("loadingdone", fitHeading);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", fitHeading);
+      document.fonts.removeEventListener("loadingdone", fitHeading);
+    };
+  }, [container, item, mode]);
+
   useEffect(() => {
     const host = scene.current!;
     const controller = new AbortController();
@@ -120,13 +143,14 @@ export function AssetViewer({ items, start, lang, fallback, untranslated, onClos
     [t.version, item.version], [t.triangles, number.format(item.triangles)],
     [t.size, number.format(item.bytes)], [t.credit, item.attribution], [t.license, item.license ?? t.unspecified],
   ];
+  const caption = <>{item.category} · {triangles(item.triangles, lang)}
+    {" · "}{number.format(index + 1)} {t.of} {number.format(list.length)}</>;
   return <dialog ref={dialog} aria-labelledby="asset-title" className="viewer" data-mode-view={mode} onKeyDown={keys}>
     <div className="viewer-container" ref={container}>
       <div className="viewer-heading">
-        <div aria-live="polite" aria-atomic="true">
+        <div className="viewer-title" aria-live="polite" aria-atomic="true">
           <h2 id="asset-title">{item.title}</h2>
-          <p>{item.category} · {triangles(item.triangles, lang)}
-            {" · "}{number.format(index + 1)} {t.of} {number.format(list.length)}</p>
+          <p>{caption}</p>
         </div>
         <div className="viewer-nav">
           {button("previous", () => move(-1), list.length === 1)}
@@ -159,9 +183,12 @@ export function AssetViewer({ items, start, lang, fallback, untranslated, onClos
       <div className="viewer-info">
         <p>{item.description}</p>
         {untranslated && <p>{t.original}</p>}
-        <details><summary>{t.info}</summary><dl>
-          {fields.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}
-        </dl></details>
+        <details>
+          <summary>{t.info}</summary>
+          <p className="viewer-full-title">{item.title}</p>
+          <p className="viewer-details-caption">{caption}</p>
+          <dl>{fields.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
+        </details>
       </div>
     </div>
   </dialog>;

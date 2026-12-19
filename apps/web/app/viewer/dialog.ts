@@ -151,14 +151,7 @@ export function useDialog(fallback: RefObject<HTMLElement | null>, onClose: () =
     element.showModal();
     close.current!.focus({ preventScroll: true });
 
-    // У заголовка и навигации одна строка или две. offsetTop не зависит от прокрутки.
-    const stage = panel.querySelector<HTMLElement>(".viewer-stage")!;
-    const fit = () => stage.style.setProperty("--stage-top", stage.offsetTop + "px");
-    fit();
-    const observer = new ResizeObserver(fit);
-    for (const part of panel.querySelectorAll(".viewer-heading > div")) observer.observe(part);
     return () => {
-      observer.disconnect();
       alive = false;
       release();
       element.removeEventListener("cancel", cancel);

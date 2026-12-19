@@ -102,6 +102,7 @@ button[aria-pressed=true] {
 }
 .viewer::backdrop { background: var(--scrim); }
 .viewer-container {
+  --panel-height: 96dvh;
   position: relative; display: flex; flex-direction: column; max-height: 96dvh; overflow: auto;
   /* Прокручиваем название. Закреплены только кнопки с отступами и обводкой. */
   scroll-padding-block: calc(var(--target) + 16px) 8px;
@@ -110,6 +111,7 @@ button[aria-pressed=true] {
 }
 .viewer-container > * { flex-shrink: 0; }
 .viewer[data-mode-view=window], .viewer[data-mode-view=window] .viewer-container, .viewer-container:fullscreen {
+  --panel-height: 100dvh;
   width: 100%; height: 100dvh; max-height: none; border-radius: 0;
 }
 .viewer-heading { display: contents; }
@@ -122,10 +124,6 @@ button[aria-pressed=true] {
   --stage-height: clamp(170px, 60dvh, 570px);
   position: relative; background: var(--preview); height: var(--stage-height);
   display: grid; place-items: center;
-}
-/* В обычном диалоге вся сцена помещается под шапкой даже при крупном тексте. */
-.viewer[data-mode-view=normal] .viewer-stage {
-  max-height: max(1px, 96dvh - var(--stage-top, 0px) - env(safe-area-inset-bottom));
 }
 .viewer[data-mode-view=window] .viewer-stage, .viewer-container:fullscreen .viewer-stage { flex-grow: 1; }
 .viewport, .viewport canvas, .viewer-stage img {
@@ -147,6 +145,12 @@ button[aria-pressed=true] {
 summary { display: list-item; width: fit-content; padding-inline: 0; color: var(--accent); }
 dl > div { display: flex; flex-wrap: wrap; gap: 4px 16px; padding-block: 4px; }
 .viewer-info dt { min-width: min(10rem, 100%); }
+.viewer-full-title { font-weight: 600; color: var(--text); }
+.viewer-details-caption { display: none; }
+.viewer-info summary:focus-visible {
+  position: sticky; top: calc(var(--target) + 16px + env(safe-area-inset-top));
+  background: var(--surface);
+}
 @media (max-width: 520px) {
   .brand svg { width: 24px; height: 24px; }
   .bar .brand { font-size: 1.1875rem; }
@@ -154,10 +158,10 @@ dl > div { display: flex; flex-wrap: wrap; gap: 4px 16px; padding-block: 4px; }
   h2 { font-size: 1.0625rem; }
   .viewer { width: 96vw; }
   .viewer-info { padding: 12px; }
-  .viewer-stage { height: max(170px, 48dvh); }
+  .viewer-stage { --stage-height: max(170px, 48dvh); }
 }
 @media (max-width: 520px), (max-height: 650px) {
-  .viewer-heading > div:first-child { padding: 12px; padding-bottom: 8px; }
+  .viewer-title { padding: 12px; padding-bottom: 8px; }
   .viewer-nav { margin-left: auto; padding: 4px 12px; }
   /* R007-03. Резерв для обводки над последними полями даже при 200%. */
   .viewer-info dl > div { padding-block: 1px; gap: 0 12px; }
@@ -171,15 +175,39 @@ dl > div { display: flex; flex-wrap: wrap; gap: 4px 16px; padding-block: 4px; }
   .viewer-container {
     display: grid; grid-template-columns: minmax(0, 1fr) auto;
   }
-  .viewer-heading > div:first-child { padding: 16px 8px 16px 20px; }
+  .viewer-title { padding: 16px 8px 16px 20px; }
   .viewer-nav { margin: 12px 16px 12px 0; padding: 4px; }
   .viewer-container > :not(.viewer-heading) { grid-column: 1 / -1; }
-  .viewer[data-mode-view=window] .viewer-container, .viewer-container:fullscreen {
+  .viewer[data-mode-view=window] .viewer-container:not([data-compact]), .viewer-container:fullscreen:not([data-compact]) {
     grid-template-rows: auto 1fr auto auto auto;
   }
-  .viewer[data-mode-view=window] .viewer-stage, .viewer-container:fullscreen .viewer-stage {
+  .viewer[data-mode-view=window] .viewer-container:not([data-compact]) .viewer-stage,
+  .viewer-container:fullscreen:not([data-compact]) .viewer-stage {
     height: auto; min-height: var(--stage-height);
   }
+}
+
+.viewer-container[data-compact] {
+  --compact-row: calc(max(var(--target), 1.25rem) + 8px);
+  --compact-focus-top: calc(var(--compact-row) + 8px + env(safe-area-inset-top));
+  display: grid; grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: var(--compact-row); align-content: start;
+  scroll-padding-block-start: var(--compact-focus-top);
+}
+.viewer-container[data-compact] > :not(.viewer-heading) { grid-column: 1 / -1; }
+.viewer-container[data-compact] .viewer-title { min-width: 0; align-self: center; padding: 0 0 0 12px; }
+.viewer-container[data-compact] h2 {
+  font-size: 1rem; line-height: 1.25rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.viewer-container[data-compact] .viewer-title p { display: none; }
+.viewer-container[data-compact] .viewer-details-caption { display: block; }
+.viewer-container[data-compact] .viewer-info summary:focus-visible { top: var(--compact-focus-top); }
+.viewer-container[data-compact] .viewer-nav {
+  flex-wrap: nowrap; margin: 0; padding: 4px 12px; top: env(safe-area-inset-top);
+}
+.viewer-container[data-compact] .viewer-stage {
+  height: min(var(--stage-height), var(--panel-height) - var(--compact-row) - 16px
+    - env(safe-area-inset-top) - env(safe-area-inset-bottom));
 }
 
 .notice { margin: 3rem auto; text-align: center; width: var(--width-page); }
