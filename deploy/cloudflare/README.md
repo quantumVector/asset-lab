@@ -1,0 +1,58 @@
+# Размещение AssetLab в Cloudflare
+
+Для [TASK-010](../../docs/tasks/TASK-010.md) используется **Workers Free / Static Assets**. Имя Worker — `assetlab`, предполагаемый адрес — `assetlab.<поддомен-аккаунта>.workers.dev`. Конфигурация без `main`, серверного кода и привязок. Публичный каталог содержит только выдачу для `wooden-crate-a/v002`. Запросы статических файлов бесплатны, лимиты Free составляют 20 000 файлов на версию и 25 MiB на файл. [Тарификация Static Assets](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/) · [Лимиты Workers](https://developers.cloudflare.com/workers/platform/limits/#static-assets).
+
+## Проверка пакета
+
+Запускать из корня основной рабочей копии. Нужны установленные зависимости AssetLab, Node.js 24 или новее, Wrangler 4.176.0 и Google Chrome для проверки в браузере.
+
+```sh
+node tools/web/cloudflare.ts check
+(cd work/task-010/fe6c5d1b47f2 && shasum -a 256 -c SHA256SUMS)
+```
+
+`check` заново читает локальный журнал и отбор, проверяет действующие критерии и разрешение конвейером каталога, затем сверяет готовый пакет. Публикуемый корень — `work/task-010/fe6c5d1b47f2/site/`. Конфигурация `wrangler.jsonc` и `SHA256SUMS` лежат рядом с `site/`. При отсутствии готового пакета выполнить `node tools/web/cloudflare.ts prepare`. Если отсутствует `apps/web/out/`, восстановить утверждённый экспорт из `work/review-009-web/frozen/apps/web/out/` после сверки с [описью ревью](../../work/review-009-web/target.json). При расхождении или утрате обоих экземпляров остановить выпуск и согласовать повторную проверку сборки.
+
+```sh
+(cd work/task-010/fe6c5d1b47f2 &&
+  WRANGLER_SEND_METRICS=false npx --yes wrangler@4.176.0 deploy --config wrangler.jsonc --dry-run)
+```
+
+Для браузерной проверки запустить в одном терминале локальный Wrangler, а во втором — сценарий из корня репозитория. После проверки остановить Wrangler через Ctrl+C.
+
+```sh
+(cd work/task-010/fe6c5d1b47f2 &&
+  WRANGLER_SEND_METRICS=false npx --yes wrangler@4.176.0 dev --config wrangler.jsonc --local --ip 127.0.0.1 --port 49100)
+```
+
+```sh
+node tools/web/cloudflare-smoke.mjs http://127.0.0.1:49100
+```
+
+## Авторизация владельца
+
+1. В [Cloudflare Dashboard](https://dash.cloudflare.com/) выбрать нужный аккаунт, убедиться, что действует Workers Free, и открыть **Workers & Pages**. Проверить поддомен аккаунта `workers.dev` и доступность имени `assetlab`. Если имя занято, остановиться и согласовать новое. Публикация под имеющимся именем обновляет соответствующий Worker. [Настройка workers.dev](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/#configure-workersdev).
+2. В локальном терминале выполнить OAuth и подтвердить доступ в браузере. Сверить вывод `whoami` с аккаунтом в панели. При нескольких аккаунтах указать ID выбранного аккаунта через `CLOUDFLARE_ACCOUNT_ID` в той же оболочке. Убедиться, что окружение не подменяет OAuth переменной `CLOUDFLARE_API_TOKEN`. Учётные данные хранятся средствами Wrangler вне пакета. [Команды авторизации Wrangler](https://developers.cloudflare.com/workers/wrangler/commands/general/#login).
+
+```sh
+npx --yes wrangler@4.176.0 login
+npx --yes wrangler@4.176.0 whoami
+```
+
+## Первый выпуск после отдельного разрешения
+
+Выпуск выполнять после независимой проверки TASK-010, утверждения пользователем и явной команды на размещение. Непосредственно перед загрузкой повторить `check`, проверку `SHA256SUMS` и dry-run. При любой ошибке остановиться. Работать из директории изолированного пакета с указанной конфигурацией. Wrangler загрузит файлы `site/` и направит трафик на новую версию. [Static Assets](https://developers.cloudflare.com/workers/static-assets/) · [Версии и развёртывания](https://developers.cloudflare.com/workers/versions-and-deployments/).
+
+```sh
+(cd work/task-010/fe6c5d1b47f2 &&
+  npx --yes wrangler@4.176.0 deploy --config wrangler.jsonc)
+```
+
+Зафиксировать из вывода точный HTTPS URL и Version ID. Сверить активную версию командой `npx --yes wrangler@4.176.0 deployments status --config wrangler.jsonc` из директории пакета. Из корня репозитория запустить `node tools/web/cloudflare-smoke.mjs <HTTPS-URL>` с выданным адресом. Проверка подтверждает SHA-256 главной страницы, обоих JSON, GLB и PNG по HTTP, открытие модели и атрибуцию, а также 404 для десяти исключённых путей.
+
+Сохранить локально вывод размещения, результат проверки, дату UTC, URL, Version ID, ID сборки и SHA-256 описи. После подтверждения публичной выдачи внести факт выпуска и URL в действующий журнал по [Quality Gates](../../docs/QUALITY_GATES.md#переходы-и-повторная-приёмка).
+
+## Откат
+
+- **Первый выпуск.** Предыдущей версии нет. В Dashboard открыть **Workers & Pages → assetlab → Settings → Domains & Routes** и отключить маршрут `workers.dev`. Сверить, что Version URLs отключены и дополнительных маршрутов нет. Снаружи проверить недоступность главной страницы и прямых URL GLB и PNG. До повторного явного разрешения не запускать `deploy` с подготовленной конфигурацией, поскольку она включает маршрут. [Отключение workers.dev](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/#disabling-workersdev).
+- **Последующие выпуски.** До обновления сохранить Version ID последнего исправного развёртывания и его опись, подтвердить актуальность разрешений на возвращаемый набор. Из директории пакета выполнить `npx --yes wrangler@4.176.0 rollback <VERSION_ID> --config wrangler.jsonc`. Затем сверить активный ID и проверить публичную выдачу по описи возвращённой версии. Если подходящей версии нет либо её разрешение утратило силу, отключить маршрут. [Откаты Cloudflare](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/).
