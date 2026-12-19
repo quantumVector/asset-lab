@@ -286,17 +286,24 @@ const approval = z.strictObject({
 const permission = z.strictObject({
   ...target, type: z.literal("DISTRIBUTION"), approvalEventId: text, distributionAuthorized: z.boolean(),
 });
+const publication = z.strictObject({
+  ...target, type: z.literal("PUBLICATION"), distributionEventId: text,
+  url: z.url({ protocol: /^https$/ }).regex(/^https:\/\/[^/\s\\][^\s\\]*$/i),
+});
 
 export const journal = z
   .strictObject({
     schemaVersion: z.literal("1"),
     pathBase: z.literal("repository"),
-    events: z.array(z.discriminatedUnion("type", [submission, review, build, webCriteriaUpdate, approval, permission])).min(1),
+    events: z.array(z.discriminatedUnion("type", [
+      submission, review, build, webCriteriaUpdate, approval, permission, publication,
+    ])).min(1),
   })
   .superRefine(({ events }, ctx) => {
     const seen = new Set<string>();
     const previous = new Map<string, Review>();
     const approvals = new Map<string, string>();
+    const permissions = new Map<string, string>();
     const reports = new Set<string>();
     const states = new Map<string, z.infer<typeof submission>>();
     for (const [i, e] of events.entries()) {
@@ -304,6 +311,7 @@ export const journal = z
       if (seen.has(e.eventId) || (i && events[i - 1].date > e.date)) fail("ID или дата события");
       seen.add(e.eventId);
       const key = `${e.assetId}/${e.assetVersion}`;
+      if (e.type !== "PUBLICATION") permissions.delete(key);
       if (e.type === "FIRST_SUBMISSION") {
         if (
           states.has(key) ||
@@ -359,7 +367,12 @@ export const journal = z
             if (gate.options.some((g) => previous.get(key + "/" + g)?.eventId !== e.reviews[g]))
               fail("Утверждение требует последних заключений");
             approvals.set(key, e.eventId);
-          } else if (approvals.get(key) !== e.approvalEventId) fail("Нет действующего утверждения");
+          } else if (e.type === "DISTRIBUTION") {
+            if (approvals.get(key) !== e.approvalEventId) fail("Нет действующего утверждения");
+            if (e.distributionAuthorized) permissions.set(key, e.eventId);
+          } else if (permissions.get(key) !== e.distributionEventId) {
+            fail("Нет действующего разрешения выпуска");
+          }
         }
       } else {
         approvals.delete(key);

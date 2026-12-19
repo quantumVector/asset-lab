@@ -195,7 +195,8 @@ export function bindings(repo: string, ledger: string, a: Asset, files: Record<s
       const bytes = commit ? git("show", commit + ":" + path) : readFileSync(regular(repo, path));
       const measured = sha(bytes);
       assert.equal(measured, expected, "Доказательство " + path);
-      if (e.type === "WEB_CRITERIA_UPDATE" || e.type === "ASSET_APPROVAL" || e.type === "DISTRIBUTION") {
+      if (e.type === "WEB_CRITERIA_UPDATE" || e.type === "ASSET_APPROVAL" ||
+          e.type === "DISTRIBUTION" || e.type === "PUBLICATION") {
         const { evidence, ...decision } = e;
         assert.equal(Object.keys(evidence).length, 1, "Один документ решения");
         const proof = parseJson(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
@@ -210,7 +211,8 @@ export function bindings(repo: string, ledger: string, a: Asset, files: Record<s
       verified.push({ path, commit, sha256: measured });
     }
   }
-  const last = events.at(-1)!;
+  // Публикация фиксирует факт выпуска и сохраняет предыдущее состояние приёмки.
+  const last = events.findLast((e) => e.type !== "PUBLICATION")!;
   const currentWeb = currentCriteria[webCriteriaPath];
   if (currentWeb) {
     assert.equal(hash(regular(repo, webCriteriaPath)), currentWeb, "Действующий критерий Web");

@@ -138,17 +138,71 @@ function approved() {
   const rows = [first, target, technical, art, web, approval, grant];
   const log = { ...d.events, events: rows };
   put(d.log, JSON.stringify(log));
-  return { d, log, target, technical, art, web, approval, grant };
+  const publication = { ...decision, type: "PUBLICATION", eventId: "published",
+    distributionEventId: grant.eventId, url: "https://assetlab.example/" };
+  return { d, log, target, technical, art, web, approval, grant, documented, decision, publication };
 }
 
+test("PUBLICATION дополняет историю и сохраняет публичный каталог для той же сборки", () => {
+  const { d, log, approval, decision, publication, documented } = approved();
+  expect(journal.parse(log).events).toEqual(log.events);
+  const before = d.run();
+  const record = documented(publication);
+  const updated = { ...log, events: [...log.events, record] };
+  put(d.log, JSON.stringify(updated));
+  expect(journal.parse(updated).events).toEqual(updated.events);
+
+  const out = join(d.repo, "after-publication");
+  expect(prepareCatalog(d.repo, out, "public", buildId)).toEqual(before);
+  expect(inventory(out)).toEqual(inventory(d.out));
+  expect(() => prepareCatalog(d.repo, join(d.repo, "other-build"), "public", other)).toThrow(/Другая сборка/);
+
+  const revoked = documented({ ...decision, type: "DISTRIBUTION", eventId: "revoked",
+    approvalEventId: approval.eventId, distributionAuthorized: false });
+  const afterRevocation = { ...updated, events: [...updated.events, revoked] };
+  put(d.log, JSON.stringify(afterRevocation));
+  expect(journal.parse(afterRevocation).events.at(-2)).toEqual(record);
+  expect(() => prepareCatalog(d.repo, join(d.repo, "revoked"), "public", buildId)).toThrow(/Нет разрешения/);
+});
+
+test("PUBLICATION требует HTTPS и действующее разрешение для этой версии и сборки", () => {
+  const { log, grant, target, art, publication } = approved();
+  const record = { ...publication, evidence: grant.evidence };
+  const validate = (events: unknown[]) => journal.safeParse({ ...log, events }).success;
+  expect(validate([...log.events, record])).toBe(true);
+  for (const variant of [
+    { url: "http://assetlab.example/" },
+    { url: "https:assetlab.example" },
+    { url: "https://" },
+    { assetVersion: "v003" },
+    { targetBuild: other },
+    { distributionEventId: grant.approvalEventId },
+  ]) expect(validate([...log.events, { ...record, ...variant }]), JSON.stringify(variant)).toBe(false);
+  expect(validate([...log.events.slice(0, -1), record])).toBe(false);
+  expect(validate([...log.events, { ...grant, eventId: "revoked", distributionAuthorized: false }, record])).toBe(false);
+  expect(validate([...log.events, { ...grant, eventId: "replaced" }, record])).toBe(false);
+  expect(validate([...log.events, { ...target, eventId: "changed", targetBuild: other, status: art.status },
+    record])).toBe(false);
+});
+
+test("публичный каталог отклоняет подмену URL в PUBLICATION", () => {
+  const { d, log, publication, documented } = approved();
+  const record = documented(publication);
+  put(d.log, JSON.stringify({ ...log, events: [...log.events, { ...record, url: "https://other.example/" }] }));
+  expect(() => d.run()).toThrow(/Содержание решения/);
+});
+
 test("новые критерии сбрасывают только Web и требуют отдельного решения", () => {
-  const { d, log, grant, web } = approved();
+  const { d, log, grant, web, publication, documented } = approved();
   const contents = "Автоматизированная проверка Web";
   put(join(d.repo, webCriteriaPath), contents);
   d.git("add", webCriteriaPath);
   const criteriaCommit = d.snapshot();
   const bundle = inspectBundle(d.root);
   const verify = () => bindings(d.repo, d.log, bundle.a, bundle.files);
+  expect(verify).toThrow(/действующих критериев Web/);
+  const published = documented(publication);
+  put(d.log, JSON.stringify({ ...log, events: [...log.events, published] }));
   expect(verify).toThrow(/действующих критериев Web/);
   const legacy = { ...web, eventId: "legacy", round: "R02", reviewCommit: criteriaCommit,
     reportUrl: web.reportUrl.replace(web.reviewCommit, criteriaCommit),

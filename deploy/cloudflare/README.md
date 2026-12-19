@@ -50,7 +50,32 @@ npx --yes wrangler@4.176.0 whoami
 
 Зафиксировать из вывода точный HTTPS URL и Version ID. Сверить активную версию командой `npx --yes wrangler@4.176.0 deployments status --config wrangler.jsonc` из директории пакета. Из корня репозитория запустить `node tools/web/cloudflare-smoke.mjs <HTTPS-URL>` с выданным адресом. Проверка подтверждает SHA-256 главной страницы, обоих JSON, GLB и PNG по HTTP, открытие модели и атрибуцию, а также 404 для десяти исключённых путей.
 
-Сохранить локально вывод размещения, результат проверки, дату UTC, URL, Version ID, ID сборки и SHA-256 описи. После подтверждения публичной выдачи внести факт выпуска и URL в действующий журнал по [Quality Gates](../../docs/QUALITY_GATES.md#переходы-и-повторная-приёмка).
+Сохранить локально вывод размещения, результат проверки, дату UTC, URL, Version ID, ID сборки и SHA-256 описи. После подтверждения публичной выдачи зарегистрировать выпуск по [Quality Gates](../../docs/QUALITY_GATES.md#переходы-и-повторная-приёмка).
+
+### Регистрация публикации в журнале
+
+1. Взять действующее разрешающее событие `DISTRIBUTION` для опубликованных версии и сборки. Для первого выпуска это `P-20261220-01-wooden-crate-a-v002` и полный SHA-256 сборки из [TASK-010](../../docs/tasks/TASK-010.md#входы-и-границы).
+2. Подготовить локальный JSON-документ события со значениями `assetId`, `assetVersion`, `revision`, `assetSha256`, `glbSha256`, `submissionEventId`, `targetBuild`, `criteria` и `status` из разрешения. Указать `type: "PUBLICATION"`, новый уникальный `eventId`, дату выпуска UTC (`YYYY-MM-DD`), автора записи в `author`, ID разрешения в `distributionEventId` и фактический HTTPS URL в `url`.
+3. Создать локальную копию журнала `catalog/acceptance.next.json`. В конец массива `events` добавить документ события с полем `evidence`, содержащим один относительный путь к документу и SHA-256 его байтов. Сам документ хранить вне публичного корня вместе со свидетельствами выпуска. Исходные события сохранить целиком.
+4. Проверить копию из корня основной рабочей копии. Продолжать после успешного выхода команды и вывода полного SHA-256 сборки из шага 1.
+
+```sh
+node --input-type=module <<'JS'
+import assert from "node:assert/strict";
+import { bindings, inspectBundle, json } from "./packages/asset-pipeline/bundle.ts";
+const ledger = "catalog/acceptance.next.json";
+const { a, files } = inspectBundle("catalog/wooden-crate-a/v002");
+const record = json(ledger).events.at(-1);
+assert.equal(record.type, "PUBLICATION");
+assert.equal(record.assetId, a.id);
+assert.equal(record.assetVersion, a.version);
+const { distributionBuild } = bindings(".", ledger, a, files);
+assert.equal(distributionBuild, record.targetBuild);
+console.log(distributionBuild);
+JS
+```
+
+5. Сохранить резервную копию действующего журнала. Если журнал изменился с момента копирования, сверить события и повторить проверку на свежей копии. Заменить действующий журнал проверенной копией и выполнить `node tools/web/cloudflare.ts check`.
 
 ## Откат
 

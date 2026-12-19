@@ -42,7 +42,7 @@ U007-01, U007-02, R007-01 и R007-02 закрыты. Подтверждены д
 
 ### TASK-010
 
-**CHANGES REQUIRED · R01** · [REVIEW-010](reviews/REVIEW-010.md) подтвердило состав 32 файлов на `fe6c5d1b47f2`, разрешение v002, конфигурацию Workers Free и локальную выдачу. Открыто [R010-01 · P1](reviews/REVIEW-010.md#r010-01--p1--запись-факта-первого-выпуска) о записи выпуска и URL в журнале. [Карточка](tasks/TASK-010.md) · [Инструкция размещения и отката](../deploy/cloudflare/README.md).
+**READY FOR RE-REVIEW · REVIEW-010-R02** · [TASK-010-FIX-01](tasks/TASK-010-FIX-01.md) добавляет запись публикации и HTTPS URL в журнал. [R010-01 · P1](reviews/REVIEW-010.md#r010-01--p1--запись-факта-первого-выпуска) ожидает независимой перепроверки. [REVIEW-010 R01](reviews/REVIEW-010.md) подтвердило C1–C4 для сборки `fe6c5d1b47f2`. [Карточка](tasks/TASK-010.md) · [Инструкция размещения и отката](../deploy/cloudflare/README.md).
 
 ### История v001
 
