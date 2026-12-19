@@ -17,7 +17,7 @@
 | DESIGN-001-FIX-01 | Полный экран просмотра | APPROVED | [D001-01 закрыто](tasks/DESIGN-001-FIX-01.md#approval-design-001) |
 | TASK-007 | Asset Viewer | APPROVED | [TASK-007 и FIX-01–03](tasks/TASK-007.md#approval-007), [R02](reviews/REVIEW-007-R02.md) — 10/10 PASS. Перспективная камера 30°. Web PENDING |
 | TASK-008 | Asset Gallery | APPROVED | [TASK-008 и FIX-01–03](tasks/TASK-008.md#approval-008) · [REVIEW-008-R04](reviews/REVIEW-008-R04.md) — 9/9 PASS. R008-01–03 закрыты, R007-03 проверено. R008-04 и наблюдение о быстром повторном Enter отложены. Ассет IN_REVIEW, Artistic PASS, Technical PENDING, Web PENDING |
-| TASK-009 | Public Deployment | PLANNED | Разрешение пользователя на конкретный выпуск, публикация, проверка и готовность к откату |
+| TASK-009 | «Семенная почта» для портфолио | APPROVED | [APPROVAL-009](tasks/TASK-009.md#approval-009) · v002 утверждена, выпуск GLB и PNG разрешён, публичный пакет проверен локально. Deployment отложен |
 
 Каждый следующий этап требует отдельной постановки. Если инструмент из TASK-005 меняет файл переданного комплекта, новая версия проходит все три проверки. Исправление только сайта требует проверки Web новой сборки с тем же комплектом по [таблице переходов](QUALITY_GATES.md#переходы-и-повторная-приёмка). Публикация требует трёх актуальных PASS, утверждения модели и отдельного разрешения пользователя.
 
