@@ -16,6 +16,8 @@
 
 ## Текущая передача
 
+[TASK-012 · Лазурный куст](tasks/TASK-012.md#ревью-r01) — **AWAITING_WEB** для `azure-bush-a/v001` A5 по [REVIEW-012](reviews/REVIEW-012.md). Technical и Artistic **PASS**, Web **PENDING**. Открыты две рекомендации P3 к форме листвы и перекрытиям венчиков.
+
 [TASK-011 · Цветущий куст](tasks/TASK-011.md#review-011) — **CHANGES_REQUIRED** для `flowering-bush-a/v001` A2 по [REVIEW-011](reviews/REVIEW-011.md). Technical и Web **PASS**, Artistic **FAIL**. Открыто R011-A01 (P1) по объёму кроны и естественности листвы. Решение об утверждении и разрешение на публикацию отсутствуют.
 
 [TASK-011-FIX-01](tasks/TASK-011-FIX-01.md#повторное-ревью-r02) — **AWAITING_WEB** для `flowering-bush-a/v002` A3 по [R02](reviews/REVIEW-011-R02.md). Technical и Artistic **PASS**, R011-A01 закрыто для v002. R011-A02 остаётся рекомендацией P3. Web **PENDING**.
