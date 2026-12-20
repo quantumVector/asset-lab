@@ -24,12 +24,18 @@ Open [localhost](http://127.0.0.1:3000/). For UI development, use `pnpm run dev`
 
 The [production experiment](experiments/infra-002/reports/REPORT.md) took a crate, a rock, a tree, and a combined scene through a Blender → GLB → Blender round trip. All 17 checks passed. See the [render](experiments/infra-002/renders/preview.png) and [measurements](experiments/infra-002/reports/verification.json). These results cover local interchange only. The first library asset will have its own artistic and browser reviews.
 
-## Planned workflow
+## Quick Start
 
-1. Build and revise the asset locally in Blender with AI assistance over MCP.
-2. Keep editable sources, exported GLB files, previews, and measured statistics together under a versioned catalog entry.
-3. Review technical quality, art direction, and browser compatibility independently.
-4. With the owner's explicit approval, ship selected assets and public metadata to a read-only Next.js gallery. Blender and MCP stay local.
+Open the primary AssetLab checkout in Codex and invoke the skill for the stage you need.
+
+| Skill | Outcome |
+|---|---|
+| [`$assetlab-create`](.agents/skills/assetlab-create/SKILL.md) | Builds a versioned BLEND, GLB, textures, and preview, runs a technical self-check, and adds the candidate to the local gallery. |
+| [`$assetlab-review`](.agents/skills/assetlab-review/SKILL.md) | Runs independent Technical and Artistic review on the same version and rechecks affected criteria after fixes. |
+| [`$assetlab-release-check`](.agents/skills/assetlab-release-check/SKILL.md) | Checks rights and integrity first, verifies new models in the primary browser, and checks platform behavior when the app changes. |
+| [`$assetlab-deploy`](.agents/skills/assetlab-deploy/SKILL.md) | Arranges any missing independent checks, obtains owner approval and separate publication authorization, then deploys to Cloudflare and verifies the live release. |
+
+Each skill accepts a direct request. For a new model, run `$assetlab-create`, then invoke `$assetlab-deploy` with the asset ID and version when you want to publish it. You can also run the review and release checks on their own. See the [working agreement](AGENTS.md) and [Web acceptance criteria](docs/WEB_QUALITY_GATE.md).
 
 ## Project guide
 
