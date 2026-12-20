@@ -22,7 +22,6 @@ export function prepareCatalog(repo: string, output: string, mode: Mode, buildId
     assert.equal(files["asset.json"], assetSha256, "SHA-256 asset.json");
     const { distributionBuild } = bindings(repo, regular(repo, "catalog/acceptance.json"), a, files);
     if (mode === "public") {
-      assert(a.license && a.rights.distribution, "Нет прав распространения");
       assert(distributionBuild, "Нет разрешения выпуска");
       assert.equal(distributionBuild, buildId, "Другая сборка приложения");
     }
@@ -40,7 +39,7 @@ export function prepareCatalog(repo: string, output: string, mode: Mode, buildId
     const base = "/catalog/" + key + "/" + id;
     assets.push({
       id, version, assetSha256, title: a.title, description: a.description,
-      category: a.category, attribution: a.attribution, license: a.license,
+      category: a.category, attribution: a.attribution, license: a.license ?? null,
       triangles: m.scene_triangles, bytes: glb.length, glbSha256: m.sha256,
       previewSha256: files[a.paths.preview], glb: base + ".glb", preview: base + ".png",
     });

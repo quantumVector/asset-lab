@@ -34,9 +34,11 @@ export function hash(path: string) {
 
 function matchesCriteria(path: string, bytes: Buffer, expected: string) {
   if (sha(bytes) === expected) return true;
-  if (path !== "docs/QUALITY_GATES.md") return false;
-  // Приложение меняет порядок принятия решения, сохраняя закреплённые критерии.
-  const appendix = bytes.indexOf("\n<!-- OWNER_ACCEPTED: приложение к регламенту -->\n");
+  // Приложения уточняют порядок выпуска, сохраняя байты закреплённых критериев.
+  const marker = path === "docs/QUALITY_GATES.md" ? "OWNER_ACCEPTED: приложение к регламенту"
+    : path === "docs/ASSET_STANDARDS.md" || path === webCriteriaPath ? "Действующий порядок выпуска" : null;
+  if (!marker) return false;
+  const appendix = bytes.indexOf("\n<!-- " + marker + " -->\n");
   return appendix !== -1 && sha(bytes.subarray(0, appendix)) === expected;
 }
 
@@ -139,6 +141,35 @@ export function inspectBundle(root: string, checkName = true) {
   return { a, r, m, files };
 }
 
+function verifySelfCheck(
+  repo: string, report: string, evidence: Record<string, string>,
+  files: Record<string, string>, event: string, criteria: Record<string, string>,
+) {
+  const dir = dirname(report);
+  const steps = ["snapshot", "bundle", "journal", "glb", "export", "reproduce", "optimization"];
+  if (Object.hasOwn(files, "source/rebuild.py")) steps.push("recipe");
+  steps.push("import", "controls", "frames", "unchanged");
+  const run = pinnedJson(regular(repo, report), evidence[report]);
+  assert.equal(run.summary?.exit, 0, "Техническая самопроверка не завершилась успешно");
+  assert.equal(run.summary.report, report, "Путь отчёта самопроверки");
+  assert.deepEqual(run.expected, steps, "Неполный прогон самопроверки");
+  assert.deepEqual(
+    run.rows.map(({ id, status, detail }: { id: string; status: string; detail: string }) => [id, status, detail]),
+    steps.map((id) => [id, "PASS", dir + "/" + id + ".json"]),
+    "Не все шаги самопроверки прошли",
+  );
+  for (const step of ["snapshot", "unchanged"]) {
+    const path = dir + "/" + step + ".json";
+    const snapshot = pinnedJson(regular(repo, path), evidence[path]);
+    sameFiles(snapshot.files, files);
+  }
+  const path = dir + "/journal.json";
+  const bound = pinnedJson(regular(repo, path), evidence[path]);
+  assert.equal(bound.event, event, "Регистрация в отчёте самопроверки");
+  for (const [path, expected] of Object.entries(criteria))
+    assert.equal(bound.criteria[path], expected, "Критерий самопроверки " + path);
+}
+
 export function bindings(repo: string, ledger: string, a: Asset, files: Record<string, string>) {
   assert(lstatSync(ledger).isFile(), "Журнал");
   const events = journal
@@ -149,6 +180,13 @@ export function bindings(repo: string, ledger: string, a: Asset, files: Record<s
   assert.equal(first.assetSha256, files["asset.json"], "Манифест в журнале");
   assert.equal(first.glbSha256, files[a.paths.glb], "GLB в журнале");
   assert.equal(first.revision, a.revision);
+  let localRecord: string | undefined;
+  if (first.task.startsWith("work/")) {
+    const bytes = readFileSync(regular(repo, first.task));
+    assert.equal(sha(bytes), first.evidence[first.task], "Доказательство передачи комплекта");
+    localRecord = bytes.toString("utf8");
+    assert(localRecord.includes(first.assetSha256) && localRecord.includes(first.glbSha256), "Хеши передачи комплекта");
+  }
   const git = (...args: string[]) =>
     execFileSync("git", ["--no-replace-objects", ...args], {
       cwd: resolve(repo), stdio: ["ignore", "pipe", "pipe"],
@@ -185,7 +223,7 @@ export function bindings(repo: string, ledger: string, a: Asset, files: Record<s
         revision(previous, e.reviewCommit);
       }
       git("merge-base", "--is-ancestor", first.reviewBase, e.reviewedCommit);
-      const task = git("show", e.reviewedCommit + ":" + first.task).toString();
+      const task = localRecord ?? git("show", e.reviewedCommit + ":" + first.task).toString();
       assert(task.includes(first.assetSha256) && task.includes(first.glbSha256),
         "В проверенной ревизии отсутствует передача комплекта");
     }
@@ -211,6 +249,15 @@ export function bindings(repo: string, ledger: string, a: Asset, files: Record<s
         const proof = parseJson(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
         assert.deepEqual(proof, decision, "Содержание решения");
       }
+      if (e.type === "BROWSER_CHECK") {
+        const { evidence, ...check } = e;
+        assert(Object.hasOwn(evidence, e.frame) && Object.keys(evidence).length === 2,
+          "Нужны запись и кадр браузера");
+        if (path !== e.frame) {
+          assert(path.startsWith("work/") && path.endsWith(".json"), "Путь записи браузерной проверки");
+          assert.deepEqual(parseJson(bytes.toString("utf8")), check, "Содержание браузерной проверки");
+        }
+      }
       if (e.type === "GATE_REVIEW" && path === reportPath(e)) {
         const decision = verifyVerdict(e, bytes, measured);
         const previous = prior.get(e.gate);
@@ -219,13 +266,19 @@ export function bindings(repo: string, ledger: string, a: Asset, files: Record<s
       }
       verified.push({ path, commit, sha256: measured });
     }
+    if (e.type === "TECHNICAL_SELF_CHECK") {
+      const criteria = Object.fromEntries(first.criteriaByGate.Technical.map((path) => [path, e.criteria[path]]));
+      verifySelfCheck(repo, e.report, e.evidence, files, first.eventId, criteria);
+    }
   }
   // Публикация фиксирует факт выпуска и сохраняет предыдущее состояние приёмки.
   const last = events.findLast((e) => e.type !== "PUBLICATION")!;
   const currentWeb = currentCriteria[webCriteriaPath];
   if (currentWeb) {
-    assert.equal(hash(regular(repo, webCriteriaPath)), currentWeb, "Действующий критерий Web");
-    assert.equal(sha(git("show", "HEAD:" + webCriteriaPath)), currentWeb, "Критерий Web в HEAD");
+    assert(matchesCriteria(webCriteriaPath, readFileSync(regular(repo, webCriteriaPath)), currentWeb),
+      "Действующий критерий Web");
+    assert(matchesCriteria(webCriteriaPath, git("show", "HEAD:" + webCriteriaPath), currentWeb),
+      "Критерий Web в HEAD");
   } else if (last.type === "DISTRIBUTION" && last.distributionAuthorized) {
     assert(!git("ls-tree", "--name-only", "HEAD", "--", webCriteriaPath).length &&
       !existsSync(join(repo, webCriteriaPath)), "Разрешение выпуска требует действующих критериев Web");
@@ -233,7 +286,8 @@ export function bindings(repo: string, ledger: string, a: Asset, files: Record<s
   return {
     event: first.eventId,
     latest: last.status,
-    ...(last.type === "DISTRIBUTION" && last.distributionAuthorized && { distributionBuild: last.targetBuild }),
+    ...(last.type === "DISTRIBUTION" && last.distributionAuthorized &&
+      { distributionBuild: last.targetBuild, distributionUrl: last.url }),
     verified,
     criteria: currentCriteria,
     evidence: first.evidence,

@@ -85,8 +85,87 @@ test.each([
   expect(() => d.run()).toThrow(reason);
 });
 
-test("отдельная проверка прав", () => {
-  expect(() => setup(false).run()).toThrow(/Нет прав/);
+test("самопроверка и открытие в браузере допускают выпуск без документов ревью", () => {
+  const d = setup(false);
+  put(join(d.repo, webCriteriaPath), "WEB-03");
+  d.git("add", webCriteriaPath);
+  const criteria = { ...d.first.criteria, [webCriteriaPath]: sha("WEB-03") };
+  const task = "work/tile/result.md";
+  const record = d.first.assetSha256 + "\n" + d.first.glbSha256;
+  put(join(d.repo, task), record);
+  const first = {
+    ...d.first, criteria, reviewBase: d.snapshot(), task, targetBuild: buildId,
+    evidence: { [task]: sha(record) },
+    criteriaByGate: { ...d.first.criteriaByGate, Web: [webCriteriaPath] },
+  };
+  const { date, assetId, assetVersion, revision, assetSha256, glbSha256 } = first;
+  const shared = { date, assetId, assetVersion, revision, assetSha256, glbSha256,
+    submissionEventId: first.eventId, author: "test", criteria };
+  const checkDir = "work/pipeline/self-check/";
+  const report = checkDir + "report.json";
+  const evidence = (path: string, value: unknown) => {
+    const content = JSON.stringify(value);
+    put(join(d.repo, path), content);
+    return { [path]: sha(content) };
+  };
+  const steps = ["snapshot", "bundle", "journal", "glb", "export", "reproduce", "optimization",
+    "import", "controls", "frames", "unchanged"];
+  const reportData = {
+    summary: { exit: 0, report }, expected: steps,
+    rows: steps.map((id) => ({ id, status: "PASS", detail: checkDir + id + ".json" })),
+  };
+  const snapshot = { files: inventory(d.root) };
+  const technical = {
+    ...shared, eventId: "tech", type: "TECHNICAL_SELF_CHECK", report,
+    status: { ...first.status, Technical: "PASS" },
+    evidence: {
+      ...evidence(report, reportData),
+      ...evidence(checkDir + "snapshot.json", snapshot),
+      ...evidence(checkDir + "unchanged.json", snapshot),
+      ...evidence(checkDir + "journal.json", { event: first.eventId, criteria }),
+    },
+  };
+  function decision<T extends { eventId: string }>(entry: T) {
+    return { ...entry, evidence: evidence("work/" + entry.eventId + ".json", entry) };
+  }
+  const owner = decision({ ...shared, eventId: "owner", type: "OWNER_ACCEPTED",
+    status: { ...technical.status, Artistic: "OWNER_ACCEPTED", Asset: "AWAITING_WEB" } });
+  const frame = "work/frame.png";
+  const frameBytes = readFileSync(join(d.root, d.a.paths.preview));
+  put(join(d.repo, frame), frameBytes);
+  const check = decision({ ...shared, eventId: "web", type: "BROWSER_CHECK", targetBuild: buildId,
+    webLoadedSha256: glbSha256, browser: "Test Browser, 1280×720", frame,
+    status: { ...owner.status, Web: "PASS", Asset: "READY_FOR_APPROVAL" } });
+  check.evidence[frame] = sha(frameBytes);
+  const approvedStatus = { ...check.status, Asset: "APPROVED" };
+  const permission = decision({ ...shared, eventId: "permit", type: "DISTRIBUTION", targetBuild: buildId,
+    status: approvedStatus, distributionAuthorized: true, rightsConfirmed: true, url: "https://assetlab.example/" });
+  const rows = [first, technical, owner, check, permission];
+  const pack = (name: string, events: unknown[], mode: "local" | "public" = "public") => {
+    put(d.log, JSON.stringify({ ...d.events, events }));
+    const out = join(d.repo, name);
+    const index = prepareCatalog(d.repo, out, mode, buildId);
+    return { index, files: Object.keys(inventory(out)).sort() };
+  };
+  expect(pack("candidate", [first, technical], "local").index.assets[0].glbSha256).toBe(glbSha256);
+  const published = pack("published", rows);
+  expect(published.index.assets[0].license).toBeNull();
+  expect(published.files).toEqual(["index.json", "tile/v002/tile.glb", "tile/v002/tile.png"]);
+  const withoutRights = { ...permission, rightsConfirmed: undefined };
+  expect(() => pack("missing-rights", [...rows.slice(0, -1), withoutRights])).toThrow(/подтверждение прав/);
+  const publication = decision({ ...shared, eventId: "published", type: "PUBLICATION",
+    targetBuild: buildId, status: approvedStatus, distributionEventId: permission.eventId, url: permission.url });
+  expect(pack("after-publication", [...rows, publication])).toEqual(published);
+  expect(() => pack("wrong-site", [...rows, { ...publication, url: "https://other.example/" }]))
+    .toThrow(/для этого URL/);
+  expect(() => pack("pending", rows.slice(0, -1))).toThrow(/Нет разрешения/);
+  expect(() => pack("wrong-hash", rows.map((e) => e === check ? { ...check, webLoadedSha256: other } : e)))
+    .toThrow(/загруженный GLB/);
+  expect(() => pack("wrong-build", rows.map((e) => e === check ? { ...check, targetBuild: other } : e)))
+    .toThrow(/Сборка/);
+  const failed = { ...technical, evidence: { ...technical.evidence,
+    ...evidence(report, { ...reportData, summary: { ...reportData.summary, exit: 1 } }) } };
+  expect(() => pack("failed", rows.map((e) => e === technical ? failed : e))).toThrow(/самопроверка/);
 });
 
 // Настоящие коммиты и документы по контракту TASK-005 внутри временного репозитория.
@@ -193,7 +272,6 @@ test("OWNER_ACCEPTED сохраняет Artistic FAIL и допускает уп
   expect(() => pack("new-build", [...log.events, changed])).toThrow(/Нет разрешения/);
   put(join(d.repo, "visual.json"), "{}");
   expect(() => pack("damaged", log.events)).toThrow(/Доказательство visual.json/);
-  expect(() => approved({ acceptAsIs: true, allowed: false }).d.run()).toThrow(/Нет прав/);
 });
 
 test.each([

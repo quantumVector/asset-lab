@@ -137,6 +137,25 @@
           "reasoningEffort": "high"
         }
       ]
+    },
+    {
+      "id": "windmill-a",
+      "version": "v001",
+      "assetSha256": "fc4c9cfceba110ea3554ad03d6f09e82e6fa680355a232f9ded0ffbee24377ca",
+      "ru": {
+        "title": "Мельница шести ветров",
+        "description": "Шесть полотняных парусов на каменной башне. Под бирюзовой крышей видны дубовые галереи, по кладке спускается плющ."
+      },
+      "en": {
+        "title": "Six Winds Mill",
+        "description": "Six linen sails turn the stone tower into a landmark. Ivy trails below two oak galleries and a turquoise roof."
+      },
+      "productionModels": [
+        {
+          "name": "GPT-6.3 Astra",
+          "reasoningEffort": "xhigh"
+        }
+      ]
     }
   ],
   "categories": [
@@ -149,6 +168,11 @@
       "key": "Vegetation",
       "ru": "Растительность",
       "en": "Vegetation"
+    },
+    {
+      "key": "Buildings",
+      "ru": "Здания",
+      "en": "Buildings"
     }
   ]
 }

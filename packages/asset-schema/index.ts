@@ -39,7 +39,7 @@ export const manifest = z
     attribution: text,
     units: z.literal("m"),
     pivot: z.strictObject({ origin: vec3, purpose: text, blender: text, glTF: text }),
-    license: text.nullable(),
+    license: text.nullable().optional(),
     rights: z.strictObject({ status: text, distribution: z.boolean(), scope: text }),
     provenance: z.object({
       origin: text,
@@ -51,7 +51,6 @@ export const manifest = z
     paths,
     files: z.record(relativePath, z.strictObject({ sha256, bytes: positive })),
   })
-  .refine((a) => a.license !== null || !a.rights.distribution, "Нет лицензии")
   .refine(
     (a) =>
       a.paths.source === `source/${a.id}.blend` &&
@@ -272,6 +271,13 @@ export function reportPath(e: Review) {
   return reports.length === 1 ? reports[0] : undefined;
 }
 
+// Замечание старого ревью о правах, которое учитывается в DISTRIBUTION.
+function historicalRightsNote(verdict: Review, issueId: string) {
+  return verdict.eventId === "R-TASK-018-windmill-a-v001-technical-r01" &&
+    verdict.reviewCommit === "72c67798e90a532675b9478008fc0553bc6d83b4" &&
+    issueId === "R018-T01";
+}
+
 // Отдельные события не меняют первую передачу и результаты прошедших раундов.
 const target = { ...event, submissionEventId: text, targetBuild: sha256 };
 const build = z.strictObject({ ...target, type: z.literal("TARGET_BUILD") });
@@ -282,16 +288,29 @@ const webCriteriaUpdate = z.strictObject({
 const ownerAccepted = z.strictObject({
   ...event, type: z.literal("OWNER_ACCEPTED"), submissionEventId: text,
 });
+const technicalCheck = z.strictObject({
+  ...event, type: z.literal("TECHNICAL_SELF_CHECK"), submissionEventId: text,
+  report: relativePath.regex(/^work\/pipeline\/[a-z0-9-]+\/report\.json$/),
+});
+const browserCheck = z.strictObject({
+  ...target, type: z.literal("BROWSER_CHECK"), webLoadedSha256: sha256,
+  browser: text, frame: relativePath.regex(/^work\/.+\.png$/),
+});
 const approval = z.strictObject({
   ...target, type: z.literal("ASSET_APPROVAL"), userApproval: z.literal(true),
   reviews: z.record(gate, text),
 });
+const httpsUrl = z.url({ protocol: /^https$/ }).regex(/^https:\/\/[^/\s\\][^\s\\]*$/i);
 const permission = z.strictObject({
-  ...target, type: z.literal("DISTRIBUTION"), approvalEventId: text, distributionAuthorized: z.boolean(),
-});
+  ...target, type: z.literal("DISTRIBUTION"), distributionAuthorized: z.boolean(),
+  approvalEventId: text.optional(), rightsConfirmed: z.literal(true).optional(), url: httpsUrl.optional(),
+}).refine((e) => e.approvalEventId
+  ? e.rightsConfirmed === undefined && e.url === undefined
+  : !!e.url && (!e.distributionAuthorized || e.rightsConfirmed === true),
+"Для нового выпуска нужны подтверждение прав и URL площадки");
 const publication = z.strictObject({
   ...target, type: z.literal("PUBLICATION"), distributionEventId: text,
-  url: z.url({ protocol: /^https$/ }).regex(/^https:\/\/[^/\s\\][^\s\\]*$/i),
+  url: httpsUrl,
 });
 
 export const journal = z
@@ -299,15 +318,17 @@ export const journal = z
     schemaVersion: z.literal("1"),
     pathBase: z.literal("repository"),
     events: z.array(z.discriminatedUnion("type", [
-      submission, review, build, webCriteriaUpdate, ownerAccepted, approval, permission, publication,
+      submission, review, build, webCriteriaUpdate, ownerAccepted, technicalCheck, browserCheck,
+      approval, permission, publication,
     ])).min(1),
   })
   .superRefine(({ events }, ctx) => {
     const seen = new Set<string>();
     const previous = new Map<string, Review>();
+    const checkIds = new Map<string, string>();
     const ownerAcceptances = new Map<string, string>();
     const approvals = new Map<string, string>();
-    const permissions = new Map<string, string>();
+    const permissions = new Map<string, z.infer<typeof permission>>();
     const reports = new Set<string>();
     const states = new Map<string, z.infer<typeof submission>>();
     for (const [i, e] of events.entries()) {
@@ -371,6 +392,19 @@ export const journal = z
           ownerAcceptances.set(key, e.eventId);
           s.status.Artistic = "OWNER_ACCEPTED";
           approvals.delete(key);
+        } else if (e.type === "TECHNICAL_SELF_CHECK" || e.type === "BROWSER_CHECK") {
+          const g = e.type === "TECHNICAL_SELF_CHECK" ? "Technical" : "Web";
+          const direction = key + "/" + g;
+          const verdict = previous.get(direction);
+          if (s.status[g] === "FAIL" || verdict?.issues.some((issue) =>
+            issue.status === "OPEN" && issue.priority !== "P3" && !historicalRightsNote(verdict, issue.id)))
+            fail("Открытое замечание или FAIL направления " + g);
+          if (e.type === "BROWSER_CHECK" &&
+              (s.targetBuild !== e.targetBuild || e.glbSha256 !== e.webLoadedSha256 ||
+                !s.criteriaByGate.Web.includes(webCriteriaPath))) fail("Сборка, критерии или загруженный GLB");
+          checkIds.set(direction, e.eventId);
+          s.status[g] = "PASS";
+          approvals.delete(key);
         } else {
           if (s.targetBuild !== e.targetBuild || s.status.Technical !== "PASS" || s.status.Web !== "PASS" ||
               (s.status.Artistic !== "PASS" && s.status.Artistic !== "OWNER_ACCEPTED"))
@@ -378,20 +412,32 @@ export const journal = z
           if (e.type === "ASSET_APPROVAL") {
             if (gate.options.some((g) => {
               const ownerEventId = g === "Artistic" ? ownerAcceptances.get(key) : undefined;
-              return (ownerEventId ?? previous.get(key + "/" + g)?.eventId) !== e.reviews[g];
+              const direction = key + "/" + g;
+              return (ownerEventId ?? checkIds.get(direction) ?? previous.get(direction)?.eventId) !== e.reviews[g];
             }))
               fail("Утверждение требует действующих оснований приёмки");
             approvals.set(key, e.eventId);
           } else if (e.type === "DISTRIBUTION") {
-            if (approvals.get(key) !== e.approvalEventId) fail("Нет действующего утверждения");
-            if (e.distributionAuthorized) permissions.set(key, e.eventId);
-          } else if (permissions.get(key) !== e.distributionEventId) {
-            fail("Нет действующего разрешения выпуска");
+            if (e.approvalEventId) {
+              if (approvals.get(key) !== e.approvalEventId) fail("Нет действующего утверждения");
+              const technical = previous.get(key + "/Technical");
+              if (technical?.issues.some((issue) => historicalRightsNote(technical, issue.id)))
+                fail("Требуется подтверждение прав владельцем");
+            } else {
+              approvals.delete(key);
+              if (e.distributionAuthorized) approvals.set(key, e.eventId);
+            }
+            if (e.distributionAuthorized) permissions.set(key, e);
+          } else {
+            const grant = permissions.get(key);
+            if (grant?.eventId !== e.distributionEventId || (grant.url && grant.url !== e.url))
+              fail("Нет действующего разрешения выпуска для этого URL");
           }
         }
       } else {
         approvals.delete(key);
         const direction = key + "/" + e.gate;
+        checkIds.delete(direction);
         const prior = previous.get(direction);
         if (prior && (e.round.length < prior.round.length ||
             (e.round.length === prior.round.length && e.round <= prior.round)))

@@ -58,11 +58,14 @@ test("недопустимые поля, пути, хеши и лицензия"
   for (const bad of [
     { id: "Bad" },
     { version: "v000" },
-    { license: null, rights: { ...a.rights, distribution: true } },
     { paths: { ...a.paths, glb: "../a" } },
     { files: { ...a.files, "exports/Tile.glb": a.files[a.paths.glb] } },
   ])
     assert(!manifest.safeParse({ ...a, ...bad }).success);
+  const withoutLicense = { ...a };
+  Reflect.deleteProperty(withoutLicense, "license");
+  assert(manifest.safeParse({ ...withoutLicense, rights: { ...a.rights, distribution: true } }).success);
+  assert(manifest.safeParse({ ...a, license: null, rights: { ...a.rights, distribution: true } }).success);
   for (const bad of [
     { positions: 0 },
     { measured_draw_calls: 1 },

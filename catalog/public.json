@@ -13,5 +13,10 @@
     "id": "azure-bush-a",
     "version": "v002",
     "assetSha256": "efa01d7252a8de1e75110376c9593284c096ac20b7d9f451570016ec7eab14f7"
+  },
+  {
+    "id": "windmill-a",
+    "version": "v001",
+    "assetSha256": "fc4c9cfceba110ea3554ad03d6f09e82e6fa680355a232f9ded0ffbee24377ca"
   }
 ]

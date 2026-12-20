@@ -18,7 +18,7 @@
 
 **[TASK-019 · Принятие внешнего вида владельцем](tasks/TASK-019.md) · APPROVED.** Решение об облике записывается независимо от Technical и Web. FAIL или PENDING в этих направлениях блокируют утверждение и выпуск. [R019-01 закрыто](reviews/TASK-019-R01.md#решение-владельца-и-перепроверка).
 
-**[TASK-018 · Мельница шести ветров](tasks/TASK-018.md#решение-владельца-проекта) · Оставлена в локальной галерее.** Владелец принял внешний вид `windmill-a/v001` A3 для локального показа без художественной доработки. Повторная визуальная проверка R018-A01 подтвердила Artistic **FAIL**. В журнале приёмки `CHANGES_REQUIRED`, Technical и Web **PENDING**. [Artistic R02](reviews/REVIEW-018-R02-ARTISTIC.md) · [Раунд R01](reviews/TASK-018-R01.md).
+**[TASK-018 · Мельница шести ветров](tasks/TASK-018.md) · PUBLISHED.** Владелец подтвердил права на выпуск `windmill-a/v001` A3 в текущем виде. Для сборки `726ba2d261b1` использована исходная техническая самопроверка 11/11 PASS, целевая проверка W1–W2 в Chrome прошла. Cloudflare Version ID `b1ce4577-247c-41f6-8ae5-c6a79d87a5a8`. Smoke-test сверил 11 файлов и 11 закрытых путей. Прежние три комплекта сохранены в публичной выдаче. Решение и выпуск закреплены в локальном журнале. [AssetLab](https://assetlab.payned.workers.dev).
 
 **[TASK-017](tasks/TASK-017.md#проверки-и-выпуск) · APPROVED · PUBLISHED.** Сборка `726ba2d261b1` опубликована после целевых проверок WEB-03. Состав `wooden-crate-a/v002`, `flowering-bush-a/v003` и `azure-bush-a/v002` сохранён. [AssetLab](https://assetlab.payned.workers.dev).
 

@@ -20,11 +20,11 @@ Open the primary AssetLab checkout in Codex and invoke the skill that matches yo
 |---|---|
 | [`$assetlab-platform-edit`](.agents/skills/assetlab-platform-edit/SKILL.md) | Make a targeted change to web copy, styles, or behavior. Run focused checks and preview the result on a local server. |
 | [`$assetlab-create`](.agents/skills/assetlab-create/SKILL.md) | Produce a versioned Blender source, GLB, and preview, run technical self-checks, and add the candidate to the local gallery. |
-| [`$assetlab-review`](.agents/skills/assetlab-review/SKILL.md) | Review the same asset version independently for Technical and Artistic quality, or recheck criteria affected by fixes. |
+| [`$assetlab-review`](.agents/skills/assetlab-review/SKILL.md) | Request an optional independent Technical or Artistic review, or record the owner's acceptance of the asset's appearance. |
 | [`$assetlab-release-check`](.agents/skills/assetlab-release-check/SKILL.md) | Verify release rights, file integrity, and the Web checks needed for the target build. |
-| [`$assetlab-deploy`](.agents/skills/assetlab-deploy/SKILL.md) | Complete the required checks, obtain owner approval and separate publication authorization, and verify the Cloudflare deployment. |
+| [`$assetlab-deploy`](.agents/skills/assetlab-deploy/SKILL.md) | Publish versions the owner has explicitly authorized within their rights and verify the Cloudflare deployment. |
 
-For a new asset, start with `$assetlab-create`. When you are ready to publish, invoke `$assetlab-deploy` with the asset ID and version. Review and release checks are also available as separate steps. [Repository workflow](AGENTS.md) · [Web acceptance criteria](docs/WEB_QUALITY_GATE.md)
+For a new asset, start with `$assetlab-create`. It records provenance and adds the checked version to the local gallery for the owner to assess. When you are ready to publish, invoke `$assetlab-deploy` with the asset ID and version. DEPLOY reuses the technical self-check and verifies the new asset in the browser. [Repository workflow](AGENTS.md) · [Web acceptance criteria](docs/WEB_QUALITY_GATE.md)
 
 ## Run locally
 
