@@ -222,7 +222,7 @@ const event = {
   criteria: hashes,
   status: z.strictObject({
     Technical: result,
-    Artistic: result,
+    Artistic: result.or(z.literal("OWNER_ACCEPTED")),
     Web: result,
     Asset: z.enum(["IN_REVIEW", "CHANGES_REQUIRED", "AWAITING_WEB", "READY_FOR_APPROVAL", "APPROVED"]),
   }),
@@ -279,6 +279,9 @@ export const webCriteriaPath = "docs/WEB_QUALITY_GATE.md";
 const webCriteriaUpdate = z.strictObject({
   ...event, type: z.literal("WEB_CRITERIA_UPDATE"), submissionEventId: text, criteriaCommit: commit,
 });
+const ownerAccepted = z.strictObject({
+  ...event, type: z.literal("OWNER_ACCEPTED"), submissionEventId: text,
+});
 const approval = z.strictObject({
   ...target, type: z.literal("ASSET_APPROVAL"), userApproval: z.literal(true),
   reviews: z.record(gate, text),
@@ -296,12 +299,13 @@ export const journal = z
     schemaVersion: z.literal("1"),
     pathBase: z.literal("repository"),
     events: z.array(z.discriminatedUnion("type", [
-      submission, review, build, webCriteriaUpdate, approval, permission, publication,
+      submission, review, build, webCriteriaUpdate, ownerAccepted, approval, permission, publication,
     ])).min(1),
   })
   .superRefine(({ events }, ctx) => {
     const seen = new Set<string>();
     const previous = new Map<string, Review>();
+    const ownerAcceptances = new Map<string, string>();
     const approvals = new Map<string, string>();
     const permissions = new Map<string, string>();
     const reports = new Set<string>();
@@ -360,12 +364,23 @@ export const journal = z
           s.targetBuild = e.targetBuild;
           s.status.Web = "PENDING";
           approvals.delete(key);
+        } else if (e.type === "OWNER_ACCEPTED") {
+          const artistic = previous.get(key + "/Artistic");
+          if (artistic?.issues.some((issue) => issue.status === "OPEN" && issue.priority === "P0"))
+            fail("Открытое замечание P0");
+          ownerAcceptances.set(key, e.eventId);
+          s.status.Artistic = "OWNER_ACCEPTED";
+          approvals.delete(key);
         } else {
-          if (s.targetBuild !== e.targetBuild || gate.options.some((g) => s.status[g] !== "PASS"))
-            fail("Нужны три PASS на целевой сборке");
+          if (s.targetBuild !== e.targetBuild || s.status.Technical !== "PASS" || s.status.Web !== "PASS" ||
+              (s.status.Artistic !== "PASS" && s.status.Artistic !== "OWNER_ACCEPTED"))
+            fail("Нужны Technical и Web PASS и действующая художественная приёмка");
           if (e.type === "ASSET_APPROVAL") {
-            if (gate.options.some((g) => previous.get(key + "/" + g)?.eventId !== e.reviews[g]))
-              fail("Утверждение требует последних заключений");
+            if (gate.options.some((g) => {
+              const ownerEventId = g === "Artistic" ? ownerAcceptances.get(key) : undefined;
+              return (ownerEventId ?? previous.get(key + "/" + g)?.eventId) !== e.reviews[g];
+            }))
+              fail("Утверждение требует действующих оснований приёмки");
             approvals.set(key, e.eventId);
           } else if (e.type === "DISTRIBUTION") {
             if (approvals.get(key) !== e.approvalEventId) fail("Нет действующего утверждения");
@@ -407,11 +422,14 @@ export const journal = z
             (e.webLoadedSha256 !== e.glbSha256 && e.result !== "FAIL"))
         )
           fail("Сборка или загруженный GLB");
-        s.status[e.gate] = e.result;
+        if (e.gate === "Artistic" &&
+            e.issues.some((issue) => issue.status === "OPEN" && issue.priority === "P0"))
+          ownerAcceptances.delete(key);
+        if (e.gate !== "Artistic" || !ownerAcceptances.has(key)) s.status[e.gate] = e.result;
       }
       const expected = approvals.has(key) ? "APPROVED" : gate.options.some((g) => s.status[g] === "FAIL")
         ? "CHANGES_REQUIRED"
-        : s.status.Technical === "PASS" && s.status.Artistic === "PASS"
+        : s.status.Technical === "PASS" && (s.status.Artistic === "PASS" || s.status.Artistic === "OWNER_ACCEPTED")
           ? s.status.Web === "PASS"
             ? "READY_FOR_APPROVAL"
             : "AWAITING_WEB"

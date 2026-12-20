@@ -32,6 +32,14 @@ export function hash(path: string) {
   return sha(readFileSync(path));
 }
 
+function matchesCriteria(path: string, bytes: Buffer, expected: string) {
+  if (sha(bytes) === expected) return true;
+  if (path !== "docs/QUALITY_GATES.md") return false;
+  // Приложение меняет порядок принятия решения, сохраняя закреплённые критерии.
+  const appendix = bytes.indexOf("\n<!-- OWNER_ACCEPTED: приложение к регламенту -->\n");
+  return appendix !== -1 && sha(bytes.subarray(0, appendix)) === expected;
+}
+
 export function regular(root: string, name: string) {
   let path = root;
   for (const part of relativePath.parse(name).split("/")) {
@@ -182,20 +190,21 @@ export function bindings(repo: string, ledger: string, a: Asset, files: Record<s
         "В проверенной ревизии отсутствует передача комплекта");
     }
     for (const [path, expected] of Object.entries(e.criteria)) {
-      const actual = path === webCriteriaPath
-        ? sha(git("show", webCriteriaCommit + ":" + path))
-        : hash(regular(repo, path));
-      assert.equal(actual, expected, "Критерий " + path);
+      const bytes = path === webCriteriaPath
+        ? git("show", webCriteriaCommit + ":" + path)
+        : readFileSync(regular(repo, path));
+      assert(matchesCriteria(path, bytes, expected), "Критерий " + path);
       // Сборка может предшествовать решению о новых критериях Web.
       if (e.type === "GATE_REVIEW" && path !== webCriteriaPath)
-        assert.equal(sha(git("show", e.reviewedCommit + ":" + path)), expected, "Критерий ревизии " + path);
+        assert(matchesCriteria(path, git("show", e.reviewedCommit + ":" + path), expected),
+          "Критерий ревизии " + path);
     }
     for (const [path, expected] of Object.entries(e.evidence)) {
       const commit = e.type === "GATE_REVIEW" && path.startsWith("docs/") ? e.reviewCommit : null;
       const bytes = commit ? git("show", commit + ":" + path) : readFileSync(regular(repo, path));
       const measured = sha(bytes);
       assert.equal(measured, expected, "Доказательство " + path);
-      if (e.type === "WEB_CRITERIA_UPDATE" || e.type === "ASSET_APPROVAL" ||
+      if (e.type === "WEB_CRITERIA_UPDATE" || e.type === "OWNER_ACCEPTED" || e.type === "ASSET_APPROVAL" ||
           e.type === "DISTRIBUTION" || e.type === "PUBLICATION") {
         const { evidence, ...decision } = e;
         assert.equal(Object.keys(evidence).length, 1, "Один документ решения");

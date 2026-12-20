@@ -90,8 +90,12 @@ test("отдельная проверка прав", () => {
 });
 
 // Настоящие коммиты и документы по контракту TASK-005 внутри временного репозитория.
-function approved() {
-  const d = setup();
+type GateResult = "PASS" | "FAIL" | "PENDING";
+
+function approved({ acceptAsIs = false, allowed = true,
+  technicalResult = "PASS", webResult = "PASS",
+}: { acceptAsIs?: boolean; allowed?: boolean; technicalResult?: GateResult; webResult?: GateResult } = {}) {
+  const d = setup(allowed);
   const { first, review, git, repo, snapshot } = d;
   const shared = {
     date: first.date, author: "owner", assetId: "tile", assetVersion: "v002", revision: "A",
@@ -101,47 +105,115 @@ function approved() {
   const target = { ...shared, type: "TARGET_BUILD", targetBuild: buildId, eventId: "build",
     status: first.status, evidence: first.evidence };
   const status = { ...first.status };
-  function pass(gate: "Technical" | "Artistic" | "Web", asset: string) {
+  function reviewGate(gate: "Technical" | "Artistic" | "Web", asset: string, result: GateResult = "PASS") {
     const { author, date, ...identity } = shared;
     const verdict = {
-      ...identity, gate, result: "PASS", round: "R01", reviewer: "review", issues: [],
+      ...identity, gate, result, round: "R01", reviewer: "review",
+      issues: result === "FAIL"
+        ? [gate === "Artistic"
+          ? { id: "A01", priority: "P1", status: "OPEN", note: "Сходство с чужим дизайном" }
+          : { id: "T01", priority: "P0", status: "OPEN", note: "Контрольный блокер" }]
+        : [],
       reviewedCommit: review.reviewedCommit,
       ...(gate === "Web" && { targetBuild: buildId, webLoadedSha256: first.glbSha256 }),
     };
     const path = "docs/reviews/REVIEW-002-" + gate.toUpperCase() + ".md";
-    const document = [`**${gate} Quality Gate · PASS** · R01`, "```assetlab-review",
+    const document = [`**${gate} Quality Gate · ${result}** · R01`, "```assetlab-review",
       JSON.stringify(verdict), "```"].join("\n");
     put(join(repo, path), document);
     git("add", path);
     const reviewCommit = snapshot();
-    status[gate] = "PASS";
+    Object.assign(status, { [gate]: result });
     return {
       ...verdict, author, date, type: "GATE_REVIEW", eventId: gate, reviewCommit,
       evidence: { [path]: sha(document) }, status: { ...status, Asset: asset },
       reportUrl: "https://example.org/blob/" + reviewCommit + "/" + path,
     };
   }
-  const technical = pass("Technical", "IN_REVIEW");
-  const art = pass("Artistic", "AWAITING_WEB");
-  const web = pass("Web", "READY_FOR_APPROVAL");
   function documented<T extends { eventId: string }>(event: T) {
     const path = event.eventId + ".json";
     const bytes = JSON.stringify(event);
     put(join(repo, path), bytes);
     return { ...event, evidence: { [path]: sha(bytes) } };
   }
+  const technical = reviewGate("Technical", technicalResult === "FAIL" ? "CHANGES_REQUIRED" : "IN_REVIEW",
+    technicalResult);
+  const art = acceptAsIs
+    ? reviewGate("Artistic", "CHANGES_REQUIRED", "FAIL")
+    : reviewGate("Artistic", "AWAITING_WEB");
+  const owner = acceptAsIs ? documented({
+    ...shared, type: "OWNER_ACCEPTED", eventId: "visual",
+    status: { ...status, Artistic: "OWNER_ACCEPTED", Asset: {
+      PASS: "AWAITING_WEB", PENDING: "IN_REVIEW", FAIL: "CHANGES_REQUIRED",
+    }[technicalResult] },
+  }) : undefined;
+  if (owner) Object.assign(status, owner.status);
+  const webAssetStatus = technicalResult === "FAIL" || webResult === "FAIL" ? "CHANGES_REQUIRED"
+    : technicalResult === "PENDING" ? "IN_REVIEW"
+    : webResult === "PENDING" ? "AWAITING_WEB" : "READY_FOR_APPROVAL";
+  const web = reviewGate("Web", webAssetStatus, webResult);
   const decision = { ...shared, targetBuild: buildId, status: { ...web.status, Asset: "APPROVED" } };
   const approval = documented({ ...decision, type: "ASSET_APPROVAL", eventId: "approve", userApproval: true,
-    reviews: { Technical: "Technical", Artistic: "Artistic", Web: "Web" } });
+    reviews: { Technical: "Technical", Artistic: owner?.eventId ?? art.eventId, Web: "Web" } });
   const grant = documented({ ...decision, type: "DISTRIBUTION", eventId: "grant",
     approvalEventId: "approve", distributionAuthorized: true });
-  const rows = [first, target, technical, art, web, approval, grant];
+  const rows = [first, target, technical, art, ...(owner ? [owner] : []), web, approval, grant];
   const log = { ...d.events, events: rows };
   put(d.log, JSON.stringify(log));
   const publication = { ...decision, type: "PUBLICATION", eventId: "published",
     distributionEventId: grant.eventId, url: "https://assetlab.example/" };
-  return { d, log, target, technical, art, web, approval, grant, documented, decision, publication };
+  return { d, log, target, technical, art, owner, web, approval, grant, documented, decision, publication };
 }
+
+test("OWNER_ACCEPTED сохраняет Artistic FAIL и допускает упаковку после остальных проверок", () => {
+  const { d, log, art, owner, target, approval, grant } = approved({ acceptAsIs: true });
+  expect(journal.parse(log).events.find((e) => e.eventId === art.eventId)).toEqual(art);
+  expect(d.run().assets[0]).toMatchObject({ attribution: d.a.attribution, description: d.a.description });
+  const validate = (rows: unknown[]) => journal.safeParse({ ...log, events: rows }).success;
+  expect(validate(log.events.filter((e) => e !== art))).toBe(true);
+  expect(validate(log.events.filter((e) => e !== owner))).toBe(false);
+  for (const [original, replacement] of [
+    [owner, { ...owner, assetSha256: other }],
+    [owner, { ...owner, glbSha256: other }],
+    [art, { ...art, issues: [{ ...art.issues[0], priority: "P0" }] }],
+    [approval, { ...approval, reviews: { ...approval.reviews, Artistic: art.eventId } }],
+  ]) {
+    expect(validate(log.events.map((e) => e === original ? replacement : e))).toBe(false);
+  }
+  for (const missing of ["Technical", "Web"]) {
+    expect(validate(log.events.filter((e) => e.eventId !== missing))).toBe(false);
+  }
+  const pack = (name: string, events: unknown[]) => {
+    put(d.log, JSON.stringify({ ...log, events }));
+    return prepareCatalog(d.repo, join(d.repo, name), "public", buildId);
+  };
+  expect(() => pack("no-grant", log.events.filter((e) => e !== grant))).toThrow(/Нет разрешения/);
+  const changed = { ...target, eventId: "other-build", targetBuild: other, status: owner!.status };
+  expect(validate([...log.events, changed])).toBe(true);
+  expect(() => pack("new-build", [...log.events, changed])).toThrow(/Нет разрешения/);
+  put(join(d.repo, "visual.json"), "{}");
+  expect(() => pack("damaged", log.events)).toThrow(/Доказательство visual.json/);
+  expect(() => approved({ acceptAsIs: true, allowed: false }).d.run()).toThrow(/Нет прав/);
+});
+
+test.each([
+  ["Technical", "FAIL"],
+  ["Technical", "PENDING"],
+  ["Web", "FAIL"],
+  ["Web", "PENDING"],
+] as const)("OWNER_ACCEPTED сохраняется при %s %s, утверждение и упаковка блокируются", (gate, result) => {
+  const { d, log, owner, approval, grant } = approved({
+    acceptAsIs: true, ...(gate === "Technical" ? { technicalResult: result } : { webResult: result }),
+  });
+  const pending = { ...log, events: log.events.filter((event) => event !== approval && event !== grant) };
+  const parsed = journal.parse(pending);
+  expect(parsed.events.find((event) => event.type === "OWNER_ACCEPTED")).toEqual(owner);
+  expect(parsed.events.at(-1)?.status).toMatchObject({ [gate]: result, Artistic: "OWNER_ACCEPTED" });
+
+  put(d.log, JSON.stringify(pending));
+  expect(() => d.run()).toThrow(/Нет разрешения/);
+  expect(() => journal.parse(log)).toThrow(/Нужны Technical и Web PASS/);
+});
 
 test("PUBLICATION дополняет историю и сохраняет публичный каталог для той же сборки", () => {
   const { d, log, approval, decision, publication, documented } = approved();
