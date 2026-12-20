@@ -16,6 +16,8 @@
 
 ## Текущая передача
 
+**[TASK-016](tasks/TASK-016.md#approval-016) · APPROVED.** 20 декабря 2026 пользователь утвердил четыре скилла AssetLab и WEB-03 для следующих выпусков. Действующий публичный выпуск сохраняется.
+
 [TASK-012 · Лазурный куст](tasks/TASK-012.md#ревью-r01) — **AWAITING_WEB** для `azure-bush-a/v001` A5 по [REVIEW-012](reviews/REVIEW-012.md). Technical и Artistic **PASS**, Web **PENDING**. Открыты две рекомендации P3 к форме листвы и перекрытиям венчиков.
 
 [TASK-011 · Цветущий куст](tasks/TASK-011.md#review-011) — **CHANGES_REQUIRED** для `flowering-bush-a/v001` A2 по [REVIEW-011](reviews/REVIEW-011.md). Technical и Web **PASS**, Artistic **FAIL**. Открыто R011-A01 (P1) по объёму кроны и естественности листвы. Решение об утверждении и разрешение на публикацию отсутствуют.
