@@ -1,46 +1,69 @@
 # AssetLab
 
-AssetLab is a project for building a library of original, stylized fantasy environments for games. The goal is to make each asset reproducible, review its artistic quality, and show the finished GLB in an interactive web gallery.
+AssetLab produces original, stylized fantasy game assets and publishes approved versions in an interactive 3D portfolio. The repository includes a Blender-to-GLB production pipeline, review criteria, and the source for the web gallery.
 
-## Current state
+The [public gallery](https://assetlab.payned.workers.dev) contains three approved versions.
 
-The repository includes a [local production pipeline](tools/pipeline/README.md) and a [read-only web foundation](docs/WEB.md). The [public gallery](https://assetlab.payned.workers.dev) includes an interactive 3D viewer and the approved `wooden-crate-a/v002` asset.
+| Asset | Version |
+|---|---|
+| Seed Post | `wooden-crate-a/v002` |
+| Flowering Bush | `flowering-bush-a/v003` |
+| Azure Bush | `azure-bush-a/v002` |
 
-Use Node.js 24.x or 26.x and pnpm 12.10.1 from the repository root.
+The gallery provides search, an interactive viewer, and details about the AI models and reasoning effort used in production. See the [public selection](catalog/public.json) and the [latest interface release](docs/tasks/TASK-017.md#проверки-и-выпуск).
+
+## Quick Start
+
+Open the primary AssetLab checkout in Codex and invoke the skill that matches your task.
+
+| Skill | When to use it |
+|---|---|
+| [`$assetlab-platform-edit`](.agents/skills/assetlab-platform-edit/SKILL.md) | Make a targeted change to web copy, styles, or behavior. Run focused checks and preview the result on a local server. |
+| [`$assetlab-create`](.agents/skills/assetlab-create/SKILL.md) | Produce a versioned Blender source, GLB, and preview, run technical self-checks, and add the candidate to the local gallery. |
+| [`$assetlab-review`](.agents/skills/assetlab-review/SKILL.md) | Review the same asset version independently for Technical and Artistic quality, or recheck criteria affected by fixes. |
+| [`$assetlab-release-check`](.agents/skills/assetlab-release-check/SKILL.md) | Verify release rights, file integrity, and the Web checks needed for the target build. |
+| [`$assetlab-deploy`](.agents/skills/assetlab-deploy/SKILL.md) | Complete the required checks, obtain owner approval and separate publication authorization, and verify the Cloudflare deployment. |
+
+For a new asset, start with `$assetlab-create`. When you are ready to publish, invoke `$assetlab-deploy` with the asset ID and version. Review and release checks are also available as separate steps. [Repository workflow](AGENTS.md) · [Web acceptance criteria](docs/WEB_QUALITY_GATE.md)
+
+## Run locally
+
+From the repository root, use Node.js 24.x or 26.x and pnpm 12.10.1.
 
 ```sh
 pnpm install --frozen-lockfile
+pnpm run dev
+```
+
+Open [localhost:3000](http://127.0.0.1:3000/). A fresh clone can run the development shell. To try the gallery with synthetic assets, create and register a static export, then start the demo at [localhost:3002](http://127.0.0.1:3002/).
+
+```sh
+pnpm --filter @assetlab/web exec next build --webpack
+node --input-type=module -e 'import { appId, register, shell } from "./tools/web/release.ts"; register(appId(shell));'
+pnpm run start:demo
+```
+
+The main working copy holds the registered asset bundles, acceptance journal, and release evidence. `pnpm run build` exports the application and packages the public selection, which requires those inputs. Use an authorized export for `pnpm run start`. To prepare a local candidate snapshot, use `pnpm run catalog:local` with a registered export, then run `pnpm run start:local`. [Build and catalog documentation](docs/WEB.md#сборка-и-данные) · [Working copy](docs/STATUS.md#рабочая-копия)
+
+## Checks
+
+```sh
 pnpm run lint
 pnpm run typecheck
 pnpm test
 pnpm run test:web
-pnpm run build
-pnpm exec playwright install chromium
-pnpm run test:e2e
-pnpm run start
 ```
 
-Open [localhost](http://127.0.0.1:3000/). For UI development, use `pnpm run dev`. The production build validates [the public selection](catalog/public.json) and packages files separately from the static app. Local candidate data stays outside the public set.
+For browser checks, install Chromium with `pnpm exec playwright install chromium` and run `pnpm run test:e2e` with a prepared test export and public snapshot. Playwright starts the public and demo servers itself. [Browser test configuration](playwright.config.ts) · [Web documentation](docs/WEB.md)
 
-The [production experiment](experiments/infra-002/reports/REPORT.md) took a crate, a rock, a tree, and a combined scene through a Blender → GLB → Blender round trip. All 17 checks passed. See the [render](experiments/infra-002/renders/preview.png) and [measurements](experiments/infra-002/reports/verification.json). These results cover local interchange only. The first library asset will have its own artistic and browser reviews.
+## Production experiment
 
-## Quick Start
-
-Open the primary AssetLab checkout in Codex and invoke the skill for the stage you need.
-
-| Skill | Outcome |
-|---|---|
-| [`$assetlab-create`](.agents/skills/assetlab-create/SKILL.md) | Builds a versioned BLEND, GLB, textures, and preview, runs a technical self-check, and adds the candidate to the local gallery. |
-| [`$assetlab-review`](.agents/skills/assetlab-review/SKILL.md) | Runs independent Technical and Artistic review on the same version and rechecks affected criteria after fixes. |
-| [`$assetlab-release-check`](.agents/skills/assetlab-release-check/SKILL.md) | Checks rights and integrity first, verifies new models in the primary browser, and checks platform behavior when the app changes. |
-| [`$assetlab-deploy`](.agents/skills/assetlab-deploy/SKILL.md) | Arranges any missing independent checks, obtains owner approval and separate publication authorization, then deploys to Cloudflare and verifies the live release. |
-
-Each skill accepts a direct request. For a new model, run `$assetlab-create`, then invoke `$assetlab-deploy` with the asset ID and version when you want to publish it. You can also run the review and release checks on their own. See the [working agreement](AGENTS.md) and [Web acceptance criteria](docs/WEB_QUALITY_GATE.md).
-
-For a targeted platform change, invoke `$assetlab-platform-edit` in Codex. The skill covers focused checks and a preview on the local development server. [Platform edit skill](.agents/skills/assetlab-platform-edit/SKILL.md)
+The [production experiment](experiments/infra-002/reports/REPORT.md) took a crate, a rock, a tree, and a combined scene through a Blender → GLB → Blender round trip. All 17 local interchange checks passed. [Render](experiments/infra-002/renders/preview.png) · [Measurements](experiments/infra-002/reports/verification.json)
 
 ## Project guide
 
-The working documentation is in Russian. Start with the [project brief](docs/PROJECT.md), [current status](docs/STATUS.md), and [roadmap](docs/ROADMAP.md). See the [architecture](docs/ARCHITECTURE.md), [asset standards](docs/ASSET_STANDARDS.md), [quality gates](docs/QUALITY_GATES.md), and [contribution workflow](AGENTS.md) for details.
+The working documentation is in Russian. Start with the [project brief](docs/PROJECT.md), [current status](docs/STATUS.md), and [roadmap](docs/ROADMAP.md). See the [architecture](docs/ARCHITECTURE.md), [asset standards](docs/ASSET_STANDARDS.md), [production pipeline](tools/pipeline/README.md), and [quality gates](docs/QUALITY_GATES.md) for implementation and review details.
 
-AssetLab is a public portfolio of original 3D models. All rights are reserved for the assets. After approval and separate release authorization, the interactive gallery may deliver GLB files and previews for viewing. Source scenes, standalone textures, recipes, and working files remain private. The portfolio grants no permission to reuse, modify, or redistribute the assets.
+## Asset rights
+
+AssetLab reserves all rights to its models. The public portfolio serves approved GLB files and previews for viewing. Source scenes, standalone textures, recipes, and working files remain private. Reuse, modification, and redistribution require permission.
