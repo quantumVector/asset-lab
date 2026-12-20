@@ -37,6 +37,8 @@ Open the primary AssetLab checkout in Codex and invoke the skill for the stage y
 
 Each skill accepts a direct request. For a new model, run `$assetlab-create`, then invoke `$assetlab-deploy` with the asset ID and version when you want to publish it. You can also run the review and release checks on their own. See the [working agreement](AGENTS.md) and [Web acceptance criteria](docs/WEB_QUALITY_GATE.md).
 
+For a targeted platform change, invoke `$assetlab-platform-edit` in Codex. The skill covers focused checks and a preview on the local development server. [Platform edit skill](.agents/skills/assetlab-platform-edit/SKILL.md)
+
 ## Project guide
 
 The working documentation is in Russian. Start with the [project brief](docs/PROJECT.md), [current status](docs/STATUS.md), and [roadmap](docs/ROADMAP.md). See the [architecture](docs/ARCHITECTURE.md), [asset standards](docs/ASSET_STANDARDS.md), [quality gates](docs/QUALITY_GATES.md), and [contribution workflow](AGENTS.md) for details.
