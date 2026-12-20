@@ -42,3 +42,7 @@ v001 и v002 доступны в [локальной галерее](http://127.
 ```sh
 BLENDER="$HOME/Library/Application Support/Steam/steamapps/common/Blender/Blender.app/Contents/MacOS/Blender" pnpm run pipeline run catalog/flowering-bush-a/v002 --trust 9b31ef601ed424193cb7551114d09aed7c939d727355e859e6a6aff65545d670
 ```
+
+## Повторное ревью R02
+
+20 декабря 2026 · `flowering-bush-a/v002` A3 · **AWAITING_WEB**. [R02](../reviews/REVIEW-011-R02.md) завершил Technical и Artistic в одном независимом сеансе. Оба направления **PASS**. R011-A01 закрыто. R011-A02 остаётся рекомендацией P3. Web **PENDING**. Решения об утверждении и выпуске отсутствуют.

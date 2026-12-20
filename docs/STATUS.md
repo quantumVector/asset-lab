@@ -18,6 +18,8 @@
 
 [TASK-011 · Цветущий куст](tasks/TASK-011.md#review-011) — **CHANGES_REQUIRED** для `flowering-bush-a/v001` A2 по [REVIEW-011](reviews/REVIEW-011.md). Technical и Web **PASS**, Artistic **FAIL**. Открыто R011-A01 (P1) по объёму кроны и естественности листвы. Решение об утверждении и разрешение на публикацию отсутствуют.
 
+[TASK-011-FIX-01](tasks/TASK-011-FIX-01.md#повторное-ревью-r02) — **AWAITING_WEB** для `flowering-bush-a/v002` A3 по [R02](reviews/REVIEW-011-R02.md). Technical и Artistic **PASS**, R011-A01 закрыто для v002. R011-A02 остаётся рекомендацией P3. Web **PENDING**.
+
 Пользователь утвердил [TASK-005 и пять исправлений](tasks/TASK-005.md#approval-005). [REVIEW-005-R6](reviews/REVIEW-005-R6.md) подтвердил 14/14 критериев на `5329d7c`. R005-01–08 закрыты.
 
 Пользователь утвердил [TASK-006](tasks/TASK-006.md#approval-006) по итогам [REVIEW-006](reviews/REVIEW-006.md) на `957561b` (FULL, 11/11 PASS). Реализация `ceaa2b8` в `feat/web-platform-foundation`, [инструкция и матрица](WEB.md). Сборка `f0f012d451ad` содержит пустой публичный индекс. Самопроверка включает 117 тестов производства, 26 Vitest и 10 Playwright.
