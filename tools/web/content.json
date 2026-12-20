@@ -11,7 +11,13 @@
       "en": {
         "title": "Seed Post",
         "description": "A closed seed crate with runners, recessed handles, a steel latch and a golden emblem."
-      }
+      },
+      "productionModels": [
+        {
+          "name": "GPT-6.3 Astra",
+          "reasoningEffort": "xhigh"
+        }
+      ]
     },
     {
       "id": "wooden-crate-a",
@@ -24,10 +30,125 @@
       "en": {
         "title": "Seed Post",
         "description": "A closed seed crate with runners, recessed handles, a steel latch and a golden emblem."
-      }
+      },
+      "productionModels": [
+        {
+          "name": "GPT-6.3 Astra",
+          "reasoningEffort": "xhigh"
+        },
+        {
+          "name": "GPT-6.2 Sol",
+          "reasoningEffort": "medium",
+          "role": "version-preparation"
+        }
+      ]
+    },
+    {
+      "id": "flowering-bush-a",
+      "version": "v001",
+      "assetSha256": "f7de9a13389bb203d554e79223fc42141f1b2fa9fe83d3b8d152501923014ca0",
+      "ru": {
+        "title": "Цветущий куст",
+        "description": "Пышный куст с изогнутыми зелёными листьями и нежно-розовыми чашевидными цветками."
+      },
+      "en": {
+        "title": "Flowering Bush",
+        "description": "A full shrub with layered green leaves and soft pink, cup-shaped flowers."
+      },
+      "productionModels": [
+        {
+          "name": "GPT-6.2 Sol",
+          "reasoningEffort": "medium"
+        }
+      ]
+    },
+    {
+      "id": "flowering-bush-a",
+      "version": "v002",
+      "assetSha256": "9b31ef601ed424193cb7551114d09aed7c939d727355e859e6a6aff65545d670",
+      "ru": {
+        "title": "Цветущий куст",
+        "description": "Куст с асимметричной кроной, плотной листвой у основания и группами нежно-розовых цветков."
+      },
+      "en": {
+        "title": "Flowering Bush",
+        "description": "An asymmetric shrub with dense lower foliage and small clusters of soft pink flowers."
+      },
+      "productionModels": [
+        {
+          "name": "GPT-6.2 Sol",
+          "reasoningEffort": "medium"
+        }
+      ]
+    },
+    {
+      "id": "azure-bush-a",
+      "version": "v001",
+      "assetSha256": "cf3ee7f4ef8e712cf80b837224274b828db5292e9ef2e3eeee45fc326150cdcc",
+      "ru": {
+        "title": "Лазурный куст",
+        "description": "Над широкими изогнутыми листьями собраны пышные шапки лазурных и фиолетовых цветков."
+      },
+      "en": {
+        "title": "Azure Bush",
+        "description": "Clusters of sky-blue and violet blossoms rise above broad, arching leaves."
+      },
+      "productionModels": [
+        {
+          "name": "GPT-6.3 Astra",
+          "reasoningEffort": "high"
+        }
+      ]
+    },
+    {
+      "id": "flowering-bush-a",
+      "version": "v003",
+      "assetSha256": "a85d26a47a666db304887f23c265c0be2d2f4a98a96593106953773e897c6d0f",
+      "ru": {
+        "title": "Цветущий куст",
+        "description": "Куст с асимметричной кроной, плотной листвой у основания и группами нежно-розовых цветков."
+      },
+      "en": {
+        "title": "Flowering Bush",
+        "description": "An asymmetric shrub with dense lower foliage and small clusters of soft pink flowers."
+      },
+      "productionModels": [
+        {
+          "name": "GPT-6.2 Sol",
+          "reasoningEffort": "medium"
+        }
+      ]
+    },
+    {
+      "id": "azure-bush-a",
+      "version": "v002",
+      "assetSha256": "efa01d7252a8de1e75110376c9593284c096ac20b7d9f451570016ec7eab14f7",
+      "ru": {
+        "title": "Лазурный куст",
+        "description": "Над широкими изогнутыми листьями собраны пышные шапки лазурных и фиолетовых цветков."
+      },
+      "en": {
+        "title": "Azure Bush",
+        "description": "Clusters of sky-blue and violet blossoms rise above broad, arching leaves."
+      },
+      "productionModels": [
+        {
+          "name": "GPT-6.3 Astra",
+          "reasoningEffort": "high"
+        }
+      ]
     }
   ],
   "categories": [
-    { "key": "crate", "ru": "Ящики", "en": "Crates" }
+    {
+      "key": "crate",
+      "ru": "Ящики",
+      "en": "Crates"
+    },
+    {
+      "key": "Vegetation",
+      "ru": "Растительность",
+      "en": "Vegetation"
+    }
   ]
 }

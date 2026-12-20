@@ -1,6 +1,6 @@
-import type { CatalogIndex } from "@assetlab/asset-schema/catalog";
+import type { CatalogIndex, ProductionModel } from "@assetlab/asset-schema/catalog";
 
-export type Asset = CatalogIndex["assets"][number];
+export type Asset = CatalogIndex["assets"][number] & { productionModels?: ProductionModel[] };
 export type View = { azimuth: number; elevation: number; zoom: number; wire: boolean };
 export const initial: View = { azimuth: 32, elevation: 22, zoom: 1, wire: false };
 

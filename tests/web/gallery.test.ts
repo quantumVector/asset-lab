@@ -53,3 +53,24 @@ test("формы количества моделей", () => {
   ]);
   expect([1,2,1024].map(n => quantity(n,"en","models"))).toEqual(["1 model","2 models","1,024 models"]);
 });
+
+test("модели связаны с версией и хешем манифеста", () => {
+  const astra = { name: "GPT-6.3 Astra", reasoningEffort: "xhigh" };
+  const sol = { name: "GPT-6.2 Sol", reasoningEffort: "medium", role: "version-preparation" };
+  const assets = copy.assets.map(row => row.id === "oak" ? {
+    ...row, productionModels: row.version === "v002" ? [astra, sol] : [astra],
+  } : row);
+  const checked = checkTranslations(index, { ...copy, assets });
+  const data = prepare(index, checked);
+  for (const lang of ["ru", "en"] as const) {
+    expect(results(data, lang, "oak", "", "default").map(row => row.productionModels)).toEqual([[astra, sol], [astra]]);
+    expect(results(data, lang, "spruce", "", "default")[0].productionModels).toBeUndefined();
+  }
+  for (const patch of [
+    { assetSha256: "a".repeat(64) }, { productionModels: [] },
+    { productionModels: [{ ...sol, reasoningEffort: "invalid" }] },
+    { productionModels: [{ ...sol, role: "review" }] },
+  ]) {
+    expect(() => checkTranslations(index, { ...copy, assets: [{ ...assets[0], ...patch }, ...assets.slice(1)] })).toThrow();
+  }
+});

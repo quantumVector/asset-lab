@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type 
 import { useDialog } from "./dialog";
 import { bindCamera } from "./controls";
 import { adjust, initial, remember, verified, type Asset, type View } from "./model";
-import { labels, triangles, type Language } from "./labels";
+import { labels, reasoningEfforts, triangles, type Language } from "./labels";
 import { Icon, type IconName } from "./icons";
 
 type Status = "loading" | "ready" | "unavailable" | "lost" | "error";
@@ -187,7 +187,22 @@ export function AssetViewer({ items, start, lang, fallback, untranslated, onClos
           <summary>{t.info}</summary>
           <p className="viewer-full-title">{item.title}</p>
           <p className="viewer-details-caption">{caption}</p>
-          <dl>{fields.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
+          <dl>
+            {fields.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}
+            {item.productionModels && <div>
+              <dt>{t.aiModel}</dt>
+              <dd><ul className="production-models">
+                {item.productionModels.map(({ name, reasoningEffort, role }) => {
+                  const effort = reasoningEfforts[lang][reasoningEffort];
+                  return <li key={JSON.stringify([name, reasoningEffort, role])}>
+                    <span>{name}{role && ` (${t.versionPreparation})`}</span>
+                    <span>{t.reasoningEffort} · {effort.label}</span>
+                    <p className="effort-description">{effort.description}</p>
+                  </li>;
+                })}
+              </ul></dd>
+            </div>}
+          </dl>
         </details>
       </div>
     </div>

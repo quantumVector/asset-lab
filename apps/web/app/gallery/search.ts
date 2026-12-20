@@ -15,6 +15,7 @@ export function prepare(index: CatalogIndex, translations?: Translations) {
     const category = categories.get(asset.category);
     const local = (lang: Language) => ({
       ...asset, ...text?.[lang], category: category?.[lang] ?? asset.category,
+      productionModels: text?.productionModels,
     });
     const ru = local("ru"), en = local("en");
     const words = normalize([asset.id, asset.title, asset.description, asset.category,

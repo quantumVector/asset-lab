@@ -1,6 +1,6 @@
 import { memo, useCallback, useLayoutEffect, useRef, useState, type RefCallback, type RefObject } from "react";
 import { assetKey } from "@assetlab/asset-schema/catalog";
-import { labels, numbers, triangles, type Language } from "../viewer/labels";
+import { labels, numbers, reasoningEfforts, triangles, type Language } from "../viewer/labels";
 import { Icon } from "../viewer/icons";
 import type { Asset } from "../viewer/model";
 
@@ -17,9 +17,14 @@ type Props = {
 const Card = memo(function Card({ track, item, lang, position, eager, duplicate, open }: Props) {
   const [missing, setMissing] = useState(false);
   const t = labels[lang];
+  const model = item.productionModels?.[0];
+  const modelCaption = model
+    ? `${model.name} · ${reasoningEfforts.en[model.reasoningEffort].label}`
+    : undefined;
   return <li>
     <button ref={track} className="card launcher action" aria-haspopup="dialog"
-      aria-label={[t.open, item.title, item.version, triangles(item.triangles, lang)].join(", ")}
+      aria-label={[t.open, item.title, item.version, triangles(item.triangles, lang),
+        ...(modelCaption ? [modelCaption] : [])].join(", ")}
       onClick={e => {
         e.currentTarget.focus({ preventScroll: true });
         open(position);
@@ -41,6 +46,7 @@ const Card = memo(function Card({ track, item, lang, position, eager, duplicate,
           </svg>{numbers[lang].format(item.triangles)}
         </span>
       </span>
+      {modelCaption && <span className="card-model caption" lang="en">{modelCaption}</span>}
     </button>
   </li>;
 });

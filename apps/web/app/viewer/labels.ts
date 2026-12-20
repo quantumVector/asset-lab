@@ -1,9 +1,12 @@
+import type { ProductionModel } from "@assetlab/asset-schema/catalog";
+
 export const labels = {
   ru: {
     open: "Открыть в 3D", previous: "Предыдущая модель", next: "Следующая модель", close: "Закрыть",
     out: "Отдалить", in: "Приблизить", reset: "Сбросить", wire: "Сетка", of: "из",
     expand: "На весь экран", shrink: "Свернуть", info: "Сведения", version: "Версия",
     triangles: "Треугольники", size: "GLB, байт", credit: "Атрибуция", license: "Лицензия",
+    aiModel: "Модель ИИ", reasoningEffort: "Уровень рассуждений", versionPreparation: "Подготовка версии",
     unspecified: "Не указана", loading: "Загрузка модели…", preview: "Нет превью",
     error: "Не удалось открыть модель", unavailable: "3D недоступно", retry: "Повторить",
     lost: "Потеряно соединение с графическим процессором", scene: "3D-модель",
@@ -22,6 +25,7 @@ export const labels = {
     out: "Zoom out", in: "Zoom in", reset: "Reset", wire: "Wireframe", of: "of",
     expand: "Fullscreen", shrink: "Exit fullscreen", info: "Details", version: "Version",
     triangles: "Triangles", size: "GLB, bytes", credit: "Attribution", license: "License",
+    aiModel: "AI model", reasoningEffort: "Reasoning effort", versionPreparation: "Version preparation",
     unspecified: "Unspecified", loading: "Loading model…", preview: "Preview unavailable",
     error: "Could not open model", unavailable: "3D unavailable", retry: "Retry",
     lost: "Graphics context lost", scene: "3D model",
@@ -37,6 +41,25 @@ export const labels = {
   },
 };
 export type Language = keyof typeof labels;
+
+export const reasoningEfforts = {
+  ru: {
+    none: { label: "Без рассуждений", description: "Ответ без отдельного этапа рассуждений." },
+    minimal: { label: "Минимальный", description: "Самый малый объём вычислений на рассуждение." },
+    low: { label: "Низкий", description: "Небольшой объём вычислений на рассуждение." },
+    medium: { label: "Средний", description: "Умеренный объём вычислений на рассуждение перед ответом." },
+    high: { label: "Высокий", description: "Больше вычислений на анализ задачи перед ответом." },
+    xhigh: { label: "Очень высокий", description: "Больше вычислений на анализ задачи, чем при высоком уровне." },
+  },
+  en: {
+    none: { label: "None", description: "The model answers without a separate reasoning step." },
+    minimal: { label: "Minimal", description: "The smallest compute budget for reasoning." },
+    low: { label: "Low", description: "A small compute budget for reasoning." },
+    medium: { label: "Medium", description: "A moderate compute budget for reasoning before answering." },
+    high: { label: "High", description: "More compute for analyzing the task before answering." },
+    xhigh: { label: "Extra High", description: "More compute for analyzing the task than at High." },
+  },
+} satisfies Record<Language, Record<ProductionModel["reasoningEffort"], { label: string; description: string }>>;
 
 export function checkLabels(ui: Record<Language, Record<string, string>>) {
   if (Object.keys(ui.ru).length !== Object.keys(ui.en).length ||

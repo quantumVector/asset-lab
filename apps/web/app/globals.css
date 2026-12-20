@@ -145,6 +145,10 @@ button[aria-pressed=true] {
 summary { display: list-item; width: fit-content; padding-inline: 0; color: var(--accent); }
 dl > div { display: flex; flex-wrap: wrap; gap: 4px 16px; padding-block: 4px; }
 .viewer-info dt { min-width: min(10rem, 100%); }
+.production-models { display: grid; gap: 8px; overflow-wrap: anywhere; }
+.production-models li span { display: block; }
+.production-models li span + span { color: var(--secondary); }
+.effort-description { max-inline-size: 46ch; font-family: var(--font-ui); }
 .viewer-full-title { font-weight: 600; color: var(--text); }
 .viewer-details-caption { display: none; }
 .viewer-info summary:focus-visible {

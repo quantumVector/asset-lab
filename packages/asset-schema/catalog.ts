@@ -32,9 +32,20 @@ export const catalogIndex = z.strictObject({
 export type CatalogIndex = z.infer<typeof catalogIndex>;
 
 const copy = z.strictObject({ title: label, description: label });
+const productionModel = z.strictObject({
+  name: label,
+  reasoningEffort: z.enum(["none", "minimal", "low", "medium", "high", "xhigh"]),
+  role: z.literal("version-preparation").optional(),
+});
+export type ProductionModel = z.infer<typeof productionModel>;
+
 const translations = z.strictObject({
   buildId: sha256,
-  assets: z.array(reference.extend({ ru: copy, en: copy })),
+  assets: z.array(reference.extend({
+    ru: copy,
+    en: copy,
+    productionModels: z.array(productionModel).min(1).optional(),
+  })),
   categories: z.array(z.strictObject({ key: label, ru: label, en: label })),
 });
 export const content = translations.omit({ buildId: true }).refine(({ assets, categories }) =>

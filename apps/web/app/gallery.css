@@ -65,6 +65,8 @@ kbd { font: .8125rem/1.125rem var(--font-data); border: 1px solid var(--divider)
 .card:is(:focus-visible,:hover) .name > span { -webkit-line-clamp: unset; }
 .name small { color: var(--secondary); }
 .poly { display: flex; gap: 5px; align-items: center; flex: none; color: var(--secondary); max-width: 100%; }
+.card:has(.card-model) .meta { padding-bottom: 6px; }
+.card-model { margin: auto 16px 16px; color: var(--secondary); }
 .more { display: flex; border: 1px solid var(--control-border); margin: 24px auto; padding-inline: 20px; }
 .build { margin-block: 32px; overflow-wrap: anywhere; }
 .skeleton { margin-top: 12px; grid-auto-rows: 0; grid-template-rows: auto; overflow: hidden; row-gap: 0; }
@@ -89,6 +91,7 @@ kbd { font: .8125rem/1.125rem var(--font-data); border: 1px solid var(--divider)
   .cards { --cols: 2; --gap: 12px; }
   .toolbar { margin: 20px 0 12px; }
   .meta { padding: 12px; }
+  .card-model { margin-inline: 12px; margin-bottom: 12px; }
 }
 @container (max-width: 16rem) {
   .meta { flex-direction: column; gap: 4px; }
