@@ -3,5 +3,15 @@
     "id": "wooden-crate-a",
     "version": "v002",
     "assetSha256": "b1013e0c4324f2f8631d8d242570e16a67acb6b3cfe5d7010b1968b3f1c99157"
+  },
+  {
+    "id": "flowering-bush-a",
+    "version": "v003",
+    "assetSha256": "a85d26a47a666db304887f23c265c0be2d2f4a98a96593106953773e897c6d0f"
+  },
+  {
+    "id": "azure-bush-a",
+    "version": "v002",
+    "assetSha256": "efa01d7252a8de1e75110376c9593284c096ac20b7d9f451570016ec7eab14f7"
   }
 ]
