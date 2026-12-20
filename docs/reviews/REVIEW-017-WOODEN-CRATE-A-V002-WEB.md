@@ -20,7 +20,8 @@
   "reviewedCommit": "29e96ce037fbb16bd16c676185fca5c73bd9695f",
   "criteria": {
     "docs/QUALITY_GATES.md": "64fc605a57cd54fa8f8bbaa0c7883127806458d6a099766f9582038e3740247e",
-    "docs/ASSET_STANDARDS.md": "8eac6338833845c1d1e58866db06b4cd74c81701c755886d9a57916af2fdf105"
+    "docs/ASSET_STANDARDS.md": "8eac6338833845c1d1e58866db06b4cd74c81701c755886d9a57916af2fdf105",
+    "docs/WEB_QUALITY_GATE.md": "d9d2aa598ae5a221d151a84bd60c2aed5e0d6fe575d4a87d58eef0735b2643e4"
   },
   "gate": "Web",
   "round": "R05",
