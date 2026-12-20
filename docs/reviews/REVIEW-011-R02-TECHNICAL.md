@@ -1,6 +1,8 @@
 # REVIEW-011-R02 · Technical · Цветущий куст
 
-**Technical Quality Gate · PASS.** [Ревизия, условия и доказательства](REVIEW-011-R02.md).
+**Technical Quality Gate · PASS** · R02
+
+[Ревизия, условия и доказательства](REVIEW-011-R02.md).
 
 | Критерий | Итог | Доказательство |
 |---|---|---|
