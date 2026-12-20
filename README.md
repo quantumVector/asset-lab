@@ -54,7 +54,7 @@ pnpm test
 pnpm run test:web
 ```
 
-For browser checks, install Chromium with `pnpm exec playwright install chromium` and run `pnpm run test:e2e` with a prepared test export and public snapshot. Playwright starts the public and demo servers itself. [Browser test configuration](playwright.config.ts) · [Web documentation](docs/WEB.md)
+Browser tests use an empty public snapshot and a separate demo catalog. Use a disposable checkout for this test fixture and follow the setup in the [browser test guide](docs/WEB.md#браузерные-тесты). Playwright starts both servers. [Browser test configuration](playwright.config.ts)
 
 ## Production experiment
 
